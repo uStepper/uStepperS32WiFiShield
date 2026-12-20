@@ -72,10 +72,14 @@ Modbus register map for advanced tuning (documented in
 
 The YAML is tuned for responsive Home Assistant control: polling every 250 ms
 with `turnaround_time: 20ms` (ESPHome's 600 ms default makes the UI sluggish and
-causes refused polls), all numbers as plain number inputs, and the mode/preset
-selects grouped under "Set loop mode". "Torque Outputs" is a persistent
-enable/freewheel switch; "Zero Position" and "Clear Torque Fault" are one-shot
-commands that reset themselves after being applied.
+causes refused polls) and all numbers as plain number inputs. "Set mode"
+chooses the motion command (position/compliant position, speed, relative
+steps/angle or direct torque). "Set loop mode" is not exposed because the
+compliant-position TORQUE firmware is always closed-loop; it is included as a
+commented-out block for users of the standard `ModbusSlave` firmware.
+"Torque Outputs" is a persistent enable/freewheel switch; "Zero Position" and
+"Clear Torque Fault" are one-shot commands that reset themselves after being
+applied.
 
 Rebuild the firmware from this YAML in ESPHome (or use the pre-built
 `esphome.bin` for the original entity set) and re-flash the WiFi shield. If you
