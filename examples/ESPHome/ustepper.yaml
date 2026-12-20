@@ -32,45 +32,34 @@ captive_portal:
 
 # Modbus RTU link to the uStepper S32 Serial2 (D4/D5).
 # IMPORTANT: baud_rate must match the S32 sketch:
-#   stepper.modbus.modbusEnable(&stepper, 1, 9600);
-# (both ModbusSlave examples use 9600).
+#   stepper.modbus.modbusEnable(&stepper, 1, 500000);
+# (both ModbusSlave examples use 500000).
 uart:
   id: uart_modbus
   rx_pin: 20
   tx_pin: 21
-  baud_rate: 9600
+  baud_rate: 500000
 
 modbus:
   id: modbus1
   uart_id: uart_modbus
+  # ESPHome 2026.12+ defaults to a 600 ms inter-frame turnaround, which is far
+  # too slow for the local 500 kbaud link and makes polls/entities lag or be
+  # refused when combined with a short update_interval. 20 ms is ample here.
+  turnaround_time: 20ms
+  send_wait_time: 500ms
 
 modbus_controller:
   - id: modbus_device
     modbus_id: modbus1
     address: 0x01  # Address of the Modbus slave device
-    # 500 ms keeps the Home Assistant entities responsive at 9600 baud.
-    update_interval: 500ms
+    # 250 ms keeps the Home Assistant entities responsive at 500000 baud.
+    update_interval: 250ms
 
 # ---------------------------------------------------------------------------
 # Mode / configuration selects
 # ---------------------------------------------------------------------------
 select:
-  - platform: modbus_controller
-    modbus_controller_id: modbus_device
-    name: "Set mode"
-    id: ustepper_set_mode
-    address: 17
-    value_type: U_WORD
-    optionsmap:
-      # Mode 0 = Absolute Angle in NORMAL firmware;
-      # compliant position target in TORQUE-mode firmware
-      "Absolute Angle / Compliant Position" : 0
-      "Speed" : 1
-      "Relative Steps" : 2
-      "Relative Angle" : 3
-      # Direct torque mode (TORQUE-mode firmware only, uses Direct Torque register)
-      "Direct Torque" : 4
-
   - platform: modbus_controller
     modbus_controller_id: modbus_device
     name: "Set brake mode"
@@ -94,11 +83,28 @@ select:
 
   - platform: modbus_controller
     modbus_controller_id: modbus_device
-    name: "Compliant response preset"
+    name: "Set mode"
+    id: ustepper_set_mode
+    address: 17
+    value_type: U_WORD
+    optionsmap:
+      # Mode 0 = Absolute Angle in NORMAL firmware;
+      # compliant position target in TORQUE-mode firmware
+      "Absolute Angle / Compliant Position" : 0
+      "Speed" : 1
+      "Relative Steps" : 2
+      "Relative Angle" : 3
+      # Direct torque mode (TORQUE-mode firmware only, uses Direct Torque register)
+      "Direct Torque" : 4
+
+  - platform: modbus_controller
+    modbus_controller_id: modbus_device
+    name: "Set response preset"
     id: ustepper_response_preset
     address: 36
     value_type: U_WORD
     optionsmap:
+      "Manual / default (0)" : 0
       "Soft (1)" : 1
       "Medium soft (2)" : 2
       "Medium (3)" : 3
@@ -252,8 +258,6 @@ sensor:
     value_type: U_WORD
     accuracy_decimals: 0
     entity_category: "diagnostic"
-    filters:
-      - lambda: return (x >> 8) & 0xFF;
 
   - platform: modbus_controller
     modbus_controller_id: modbus_device
@@ -309,6 +313,7 @@ binary_sensor:
 number:
   - platform: modbus_controller
     modbus_controller_id: modbus_device
+    mode: box
     name: "Set RPM"
     register_type: holding
     address: 10
@@ -319,6 +324,7 @@ number:
 
   - platform: modbus_controller
     modbus_controller_id: modbus_device
+    mode: box
     name: "Move Steps"
     register_type: holding
     address: 12
@@ -329,6 +335,7 @@ number:
 
   - platform: modbus_controller
     modbus_controller_id: modbus_device
+    mode: box
     name: "Move Angle"
     register_type: holding
     address: 14
@@ -339,6 +346,7 @@ number:
 
   - platform: modbus_controller
     modbus_controller_id: modbus_device
+    mode: box
     name: "Move to Angle"
     register_type: holding
     address: 8
@@ -349,6 +357,7 @@ number:
 
   - platform: modbus_controller
     modbus_controller_id: modbus_device
+    mode: box
     name: "Max velocity RPM"
     register_type: holding
     address: 20
@@ -359,6 +368,7 @@ number:
 
   - platform: modbus_controller
     modbus_controller_id: modbus_device
+    mode: box
     name: "Max acceleration Rev/s^2"
     register_type: holding
     address: 18
@@ -369,6 +379,7 @@ number:
 
   - platform: modbus_controller
     modbus_controller_id: modbus_device
+    mode: box
     name: "Run current"
     register_type: holding
     address: 24
@@ -379,8 +390,11 @@ number:
     step: 1
 
   # --- Compliant position / torque configuration (TORQUE-mode firmware) ---
+  # Position Kp/Kd/Ki are hidden (internal) and remain available on the Modbus
+  # register map for advanced tuning; use the response preset in HA.
   - platform: modbus_controller
     modbus_controller_id: modbus_device
+    mode: box
     name: "Compliance Torque Limit"
     register_type: holding
     address: 30
@@ -392,6 +406,7 @@ number:
 
   - platform: modbus_controller
     modbus_controller_id: modbus_device
+    mode: box
     name: "Torque Limit"
     register_type: holding
     address: 32
@@ -403,6 +418,7 @@ number:
 
   - platform: modbus_controller
     modbus_controller_id: modbus_device
+    mode: box
     name: "Yield Band"
     register_type: holding
     address: 34
@@ -414,6 +430,7 @@ number:
 
   - platform: modbus_controller
     modbus_controller_id: modbus_device
+    mode: box
     name: "Direct Torque"
     register_type: holding
     address: 47
@@ -426,6 +443,7 @@ number:
   - platform: modbus_controller
     modbus_controller_id: modbus_device
     name: "Position Kp"
+    internal: true
     register_type: holding
     address: 37
     value_type: FP32_R
@@ -437,6 +455,7 @@ number:
   - platform: modbus_controller
     modbus_controller_id: modbus_device
     name: "Position Kd"
+    internal: true
     register_type: holding
     address: 39
     value_type: FP32_R
@@ -448,6 +467,7 @@ number:
   - platform: modbus_controller
     modbus_controller_id: modbus_device
     name: "Position Ki"
+    internal: true
     register_type: holding
     address: 41
     value_type: FP32_R
@@ -458,6 +478,7 @@ number:
 
   - platform: modbus_controller
     modbus_controller_id: modbus_device
+    mode: box
     name: "Hold Band Enter"
     register_type: holding
     address: 43
@@ -469,6 +490,7 @@ number:
 
   - platform: modbus_controller
     modbus_controller_id: modbus_device
+    mode: box
     name: "Hold Band Exit"
     register_type: holding
     address: 45
@@ -487,6 +509,7 @@ switch:
     name: "Torque Outputs"
     register_type: holding
     address: 50
+    bitmask: 0x0001
     entity_category: config
 
   - platform: modbus_controller
@@ -494,6 +517,7 @@ switch:
     name: "Zero Position"
     register_type: holding
     address: 49
+    bitmask: 0x0001
     restore_mode: ALWAYS_OFF
     entity_category: config
 
@@ -502,5 +526,6 @@ switch:
     name: "Clear Torque Fault"
     register_type: holding
     address: 51
+    bitmask: 0x0001
     restore_mode: ALWAYS_OFF
     entity_category: config

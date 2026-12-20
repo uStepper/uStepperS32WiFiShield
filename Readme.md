@@ -47,11 +47,11 @@ Loading the ESPHome binary on the uStepper S32 WiFi Shield and the Modbus exampl
 ![ESPHome interface](doc/esphome.png)
 
 The provided `examples/ESPHome/ustepper.yaml` configuration talks Modbus RTU at
-**9600 baud** (pins 20/21 to the S32 Serial2). The baud rate must match the S32
+**500000 baud** (pins 20/21 to the S32 Serial2). The baud rate must match the S32
 sketch:
 
 ```cpp
-stepper.modbus.modbusEnable(&stepper, 1, 9600);
+stepper.modbus.modbusEnable(&stepper, 1, 500000);
 ```
 
 - `uStepperS32code/examples/03_Applications/ModbusSlave` - standard step/direction and closed-loop control
@@ -59,13 +59,23 @@ stepper.modbus.modbusEnable(&stepper, 1, 9600);
 
 The YAML includes both the standard entities and the **compliant position**
 profile: compliance torque limit, global torque limit, yield band, response
-preset, manual position gains, quiet hold band, direct torque mode, torque
-outputs enable/freewheel, zero-position and clear-fault commands, plus
-telemetry for torque position, torque command, coil current, effective yield
-band, target error, velocity, saturation/overtemp flags and faults. The
-compliant-position entities only act when the S32 runs the TORQUE-mode firmware;
-with the standard firmware they are ignored / read zero. The register map is
-documented in `docs/ModbusUtilitiesDocumentation.md` of the uStepperS32 library.
+preset, quiet hold band, direct torque mode, torque outputs enable/freewheel,
+zero-position and clear-fault commands, plus telemetry for torque position,
+torque command, coil current, effective yield band, target error, velocity,
+saturation/overtemp flags and faults. The compliant-position entities only act
+when the S32 runs the TORQUE-mode firmware; with the standard firmware they are
+ignored / read zero. The manual position gain registers (Kp/Kd/Ki, 37/39/41)
+are kept hidden from Home Assistant to keep the UI simple, but remain in the
+Modbus register map for advanced tuning (documented in
+`docs/ModbusUtilitiesDocumentation.md` of the uStepperS32 library). Use the
+"Set response preset" select for normal response tuning.
+
+The YAML is tuned for responsive Home Assistant control: polling every 250 ms
+with `turnaround_time: 20ms` (ESPHome's 600 ms default makes the UI sluggish and
+causes refused polls), all numbers as plain number inputs, and the mode/preset
+selects grouped under "Set loop mode". "Torque Outputs" is a persistent
+enable/freewheel switch; "Zero Position" and "Clear Torque Fault" are one-shot
+commands that reset themselves after being applied.
 
 Rebuild the firmware from this YAML in ESPHome (or use the pre-built
 `esphome.bin` for the original entity set) and re-flash the WiFi shield. If you
