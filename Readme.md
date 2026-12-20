@@ -46,6 +46,32 @@ Loading the ESPHome binary on the uStepper S32 WiFi Shield and the Modbus exampl
 
 ![ESPHome interface](doc/esphome.png)
 
+The provided `examples/ESPHome/ustepper.yaml` configuration talks Modbus RTU at
+**9600 baud** (pins 20/21 to the S32 Serial2). The baud rate must match the S32
+sketch:
+
+```cpp
+stepper.modbus.modbusEnable(&stepper, 1, 9600);
+```
+
+- `uStepperS32code/examples/03_Applications/ModbusSlave` - standard step/direction and closed-loop control
+- `uStepperS32code/examples/03_Applications/ModbusSlaveCompliantPosition` - compliant position / torque control (the shaft must be free and stationary at reset for the electrical-angle calibration)
+
+The YAML includes both the standard entities and the **compliant position**
+profile: compliance torque limit, global torque limit, yield band, response
+preset, manual position gains, quiet hold band, direct torque mode, torque
+outputs enable/freewheel, zero-position and clear-fault commands, plus
+telemetry for torque position, torque command, coil current, effective yield
+band, target error, velocity, saturation/overtemp flags and faults. The
+compliant-position entities only act when the S32 runs the TORQUE-mode firmware;
+with the standard firmware they are ignored / read zero. The register map is
+documented in `docs/ModbusUtilitiesDocumentation.md` of the uStepperS32 library.
+
+Rebuild the firmware from this YAML in ESPHome (or use the pre-built
+`esphome.bin` for the original entity set) and re-flash the WiFi shield. If you
+use a different baud rate in ESPHome, change the S32 `modbusEnable(..., baud)`
+call to the same value.
+
 ## WiFi Shield Schematic
 The uStepper S32 WiFi Shield embeds an SP3485 transceiver and other components as shown on the schematic here:
 
