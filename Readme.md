@@ -60,7 +60,7 @@ stepper.modbus.modbusEnable(&stepper, 1, 500000);
 The YAML includes both the standard entities and the **compliant position**
 profile: compliance torque limit, global torque limit, yield band, response
 preset, quiet hold band, direct torque mode, torque outputs enable/freewheel,
-zero-position and clear-fault commands, plus telemetry for torque position,
+zero-position, compliant stop/hold and clear-fault commands, plus telemetry for torque position,
 torque command, coil current, effective yield band, target error, velocity,
 saturation/overtemp flags and faults. The compliant-position entities only act
 when the S32 runs the TORQUE-mode firmware; with the standard firmware they are
@@ -87,9 +87,14 @@ causes refused polls) and all numbers as plain number inputs.
   example sketches); the Speed command ("Set RPM") starts at 0.
 - "Move Steps" (legacy Relative Steps mode) is hidden; manual Kp/Kd/Ki are
   hidden as well but remain on the Modbus register map.
-- "Torque Outputs" is a persistent enable/freewheel switch; "Zero Position" and
-  "Clear Torque Fault" are one-shot commands that reset themselves after being
-  applied.
+- "Torque Outputs" is a persistent enable/freewheel switch; "Zero Position",
+  "Compliant Stop" and "Clear Torque Fault" are one-shot commands that reset
+  themselves after being applied.
+- **Set brake mode**: Freewheel, Cool brake, Hard brake, Compliant stop. In
+  TORQUE mode Freewheel releases the outputs and Compliant stop stops and holds
+  the current position within the compliance/global torque limit (the one-shot
+  "Compliant Stop" switch performs the same action); Cool/Hard brake are
+  standard step-driver standstill modes and are ignored in TORQUE mode.
 
 Rebuild the firmware from this YAML in ESPHome (or use the pre-built
 `esphome.bin` for the original entity set) and re-flash the WiFi shield. If you

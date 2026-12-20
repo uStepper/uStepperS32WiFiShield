@@ -73,6 +73,7 @@ select:
       "Freewheel" : 0
       "Cool brake" : 1
       "Hard brake" : 2
+      "Compliant stop" : 3
 
   # Loop mode (register 22):
   #   0 open loop, 1 closed loop, 2 compliant position, 3 direct torque.
@@ -534,6 +535,15 @@ switch:
     name: "Clear Torque Fault"
     register_type: holding
     address: 51
+    bitmask: 0x0001
+    restore_mode: ALWAYS_OFF
+    entity_category: config
+
+  - platform: modbus_controller
+    modbus_controller_id: modbus_device
+    name: "Compliant Stop"
+    register_type: holding
+    address: 23
     bitmask: 0x0001
     restore_mode: ALWAYS_OFF
     entity_category: config
