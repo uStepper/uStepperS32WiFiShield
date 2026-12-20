@@ -1,107 +1,108 @@
-# uStepper S32 WiFi Shield 
+# uStepper S32 WiFi Shield
 
-This repository provides you with the three basic code snippets relevant for the uStepper S32 WiFi Shield:
+This repository contains the software for the uStepper S32 WiFi Shield:
 
-1. **uStepper WiFi GUI** - providing you with an easy and intuitive way to control a single uStepper S32 manually while also providing the ability to record and replay sequences of operation
-2. **UART bridge** - a simple piece of software that bridges the uStepper S32 Modbus interface to the RS485 physical interface on the uStepper S32 WiFi Shield
-3. **ESPHome** - enabling you to expose the uStepper S32 Modbus interface in ESPHome compatile smart home systems which at the time of writing is Home Assistant and to some extent Homey
+- **WiFi GUI** - browser interface for manual control, recording and replay of motions.
+- **UART bridge** - bridges the uStepper S32 Modbus RTU interface to the shield's RS-485 interface.
+- **ESPHome** - exposes the uStepper S32 Modbus interface to Home Assistant and compatible systems.
 
-## Flashing the binaries
-To get the functionality of either GUI, Modbus RTU or ESPHome interface we have provided the compiled binaries for you to upload using the Espressif Flash Download Tool:
+## Flashing pre-built binaries
 
-https://docs.espressif.com/projects/esp-test-tools/en/latest/esp32/production_stage/tools/flash_download_tool.html
+The compiled applications can be flashed with the
+[Espressif Flash Download Tool](https://docs.espressif.com/projects/esp-test-tools/en/latest/esp32/production_stage/tools/flash_download_tool.html).
 
-Simply connect the uStepper S32 WiFi Shield to you computer using the USB-C interface, open the tool, select ESP32-C3 as chip and press OK. You now see the picture where you must select the binary and ensure the right column says 0x0000. Select the appropriate COM port - if it is not available, find the boot and reset buttons on the uStepper S32 WiFi Shield, press and hold boot and shortly press reset before releasing boot again - now the board is forced into programming mode and should be visible as a COM port. Push start and wait until the programming is done.
+1. Connect the WiFi Shield over USB-C.
+2. Select **ESP32-C3** and choose the matching binary:
 
-![ESP Flash Tool](doc/espflashtool.jpg)
+   | Application | Binary |
+   |---|---|
+   | WiFi GUI | `examples/WiFiGUI/uStepperWiFi/uStepperWiFi_combined.bin` |
+   | UART bridge | `examples/uartbridge/uartbridge.bin` |
+   | ESPHome (original entity set) | `examples/ESPHome/esphome.bin` |
 
-## Building the code
-If you for some reason wish not to use the compiled binaries and build the code yourself then that is of course also an option. To build the code for the uStepper S32 WiFi Shield GUI and UART Bridge, you must use the Ardunio IDE with library dependencies installed and support for ESP32C3 boards. For the ESPHome code a .yaml file is provided to be compiled in ESPHome.
+3. Select the shield's COM port and set the flash address to **0x0000**.
+4. Start the flash and wait for completion.
 
-## uStepper WiFi GUI
-The uStepper S32 WiFi GUI is hosted on the WiFi shield and thus requires no application on your interface device - meaning that you can connect to the WiFi Shields Exposed Access Point, open a browser and enter 192.168.4.1 to get the interface exposed on any device.
+If the COM port is not detected, hold **boot**, press and release **reset**,
+then release **boot** to enter programming mode.
+
+## Building from source
+
+- **WiFi GUI / UART bridge:** Arduino IDE with ESP32-C3 board support and the
+  required libraries installed.
+- **ESPHome:** compile `examples/ESPHome/ustepper.yaml` in ESPHome.
+
+## WiFi GUI
+
+The shield hosts the GUI and creates its own access point. Connect to the
+shield's WiFi access point and open `http://192.168.4.1` in a browser.
 
 ![uStepper S32 WiFi GUI](doc/wifigui.png)
 
-## Modbus RTU Connection
-Max 200 m cable length. 
-Characteristic impedance 100 - 130 Ohm. 
-Shunt capacitance < 100 pF/m. 
+## Modbus RTU connection
+
+- Maximum cable length: 200 m
+- Characteristic impedance: 100-130 Ohm
+- Shunt capacitance: < 100 pF/m
+- All nodes must share a common ground.
+- Fit 120 Ohm termination resistors between the two RS-485 signal wires at
+  both bus ends.
 
 ![Modbus RTU wiring example](doc/modbusRTUwiring.png)
 
-### Common ground: 
-All network nodes must share a common ground connection as the bus signals shall refer to the same voltage potential. 
+Full register documentation:
+[Modbus documentation](https://github.com/uStepper/uStepperS32/blob/master/docs/ModbusUtilitiesDocumentation.md).
 
-### Network termination: 
-120 Ohm resistors shall be connected between the two RS485 signal wires at each end-point of the bus wire. The resistor value shall match the characteristic impedance of the cable.
+The UART bridge example uses **9600 baud**; the ESPHome configuration uses
+**500000 baud**. The S32 sketch baud rate must match the interface you use:
 
-## Modbus Protocol description
-Details on the protocol can be found here:
+```cpp
+stepper.modbus.modbusEnable(&stepper, 1, 500000); // ESPHome / 500 kbaud master
+```
 
-[Modbus Documentation](https://github.com/uStepper/uStepperS32/blob/modbusfeature/docs/ModbusUtilitiesDocumentation.md)
+Examples on the S32:
 
-## ESPHome Modbus Interface
-Loading the ESPHome binary on the uStepper S32 WiFi Shield and the Modbus example code on the uStepper S32 enables the integration of uStepper S32 in e.g., Home Assistant.
+- `uStepperS32code/examples/03_Applications/ModbusSlave` - open/closed loop
+  control (128 microsteps so the 100 rev/s^2 default fits TMC AMAX).
+- `uStepperS32code/examples/03_Applications/ModbusSlaveCompliantPosition` -
+  compliant position/torque control; keep the shaft free and stationary at
+  reset for electrical-angle calibration.
+
+## ESPHome / Home Assistant
+
+The example configuration `examples/ESPHome/ustepper.yaml` exposes the standard
+Modbus controls and the compliant-position profile.
 
 ![ESPHome interface](doc/esphome.png)
 
-The provided `examples/ESPHome/ustepper.yaml` configuration talks Modbus RTU at
-**500000 baud** (pins 20/21 to the S32 Serial2). The baud rate must match the S32
-sketch:
+To use it, run a Modbus slave sketch on the S32 (500000 baud), compile the YAML
+in ESPHome and flash the WiFi Shield.
 
-```cpp
-stepper.modbus.modbusEnable(&stepper, 1, 500000);
-```
+Main controls:
 
-- `uStepperS32code/examples/03_Applications/ModbusSlave` - standard step/direction and closed-loop control
-- `uStepperS32code/examples/03_Applications/ModbusSlaveCompliantPosition` - compliant position / torque control (the shaft must be free and stationary at reset for the electrical-angle calibration)
+- **Set loop mode:** Open loop, Closed loop, Compliant, Direct torque. All four
+  switch at runtime with `ModbusSlaveCompliantPosition`; the standard
+  `ModbusSlave` sketch supports Open/Closed loop only.
+- **Set mode:** Speed, Absolute Angle, Relative Angle. In Compliant loop mode
+  Speed uses the compliant velocity loop; Direct torque ignores Set mode.
+- **Set brake mode:** Freewheel, Cool brake, Hard brake, Compliant stop. In
+  TORQUE mode Freewheel releases the outputs; Compliant stop holds the current
+  position within the compliance/global torque limit.
+- **Compliant Stop**, **Zero Position** and **Clear Torque Fault** are one-shot
+  commands (the switch resets after being applied).
+- **Torque Outputs** is a persistent enable/freewheel switch.
+- Manual gains (Kp/Kd/Ki) and legacy Move Steps are hidden from the UI but
+  remain available in the Modbus register map.
+- Default max velocity is 500 RPM and max acceleration is 100 rev/s^2. The
+  effective acceleration limit depends on the sketch's microstepping setting
+  (see the library README). `ModbusSlave` uses 128 microsteps so 100 rev/s^2 is
+  achievable; TORQUE control is independent of microstepping.
 
-The YAML includes both the standard entities and the **compliant position**
-profile: compliance torque limit, global torque limit, yield band, response
-preset, quiet hold band, direct torque mode, torque outputs enable/freewheel,
-zero-position, compliant stop/hold and clear-fault commands, plus telemetry for torque position,
-torque command, coil current, effective yield band, target error, velocity,
-saturation/overtemp flags and faults. The compliant-position entities only act
-when the S32 runs the TORQUE-mode firmware; with the standard firmware they are
-ignored / read zero. The manual position gain registers (Kp/Kd/Ki, 37/39/41)
-are kept hidden from Home Assistant to keep the UI simple, but remain in the
-Modbus register map for advanced tuning (documented in
-`docs/ModbusUtilitiesDocumentation.md` of the uStepperS32 library). Use the
-"Set response preset" select for normal response tuning.
+The YAML uses 250 ms polling, `turnaround_time: 20ms` and `send_wait_time:
+500ms` for responsive updates. WiFi power save is disabled for link stability.
+If you change the baud rate in the YAML, change the `modbusEnable(..., baud)`
+call in the S32 sketch to match.
 
-The YAML is tuned for responsive Home Assistant control: polling every 250 ms
-with `turnaround_time: 20ms` (ESPHome's 600 ms default makes the UI sluggish and
-causes refused polls) and all numbers as plain number inputs.
+## Schematic
 
-- **Set loop mode**: Open loop, Closed loop, Compliant, Direct torque.
-  With `ModbusSlaveCompliantPosition` all four can be switched at runtime
-  (compliant/direct torque use the boot-time electrical calibration). With the
-  standard `ModbusSlave` sketch only Open/Closed loop are available; Compliant
-  and Direct torque are rejected and the select reverts.
-- **Set mode**: Speed, Absolute Angle, Relative Angle. In open/closed loop
-  Speed commands driver RPM; in Compliant loop mode Speed is a velocity reference
-  through the compliant position loop. Direct torque uses the "Direct Torque"
-  number and ignores Set mode.
-- Default max velocity is 500 RPM and max acceleration 100 rev/s² (from the
-  example sketches); the Speed command ("Set RPM") starts at 0.
-- "Move Steps" (legacy Relative Steps mode) is hidden; manual Kp/Kd/Ki are
-  hidden as well but remain on the Modbus register map.
-- "Torque Outputs" is a persistent enable/freewheel switch; "Zero Position",
-  "Compliant Stop" and "Clear Torque Fault" are one-shot commands that reset
-  themselves after being applied.
-- **Set brake mode**: Freewheel, Cool brake, Hard brake, Compliant stop. In
-  TORQUE mode Freewheel releases the outputs and Compliant stop stops and holds
-  the current position within the compliance/global torque limit (the one-shot
-  "Compliant Stop" switch performs the same action); Cool/Hard brake are
-  standard step-driver standstill modes and are ignored in TORQUE mode.
-
-Rebuild the firmware from this YAML in ESPHome (or use the pre-built
-`esphome.bin` for the original entity set) and re-flash the WiFi shield. If you
-use a different baud rate in ESPHome, change the S32 `modbusEnable(..., baud)`
-call to the same value.
-
-## WiFi Shield Schematic
-The uStepper S32 WiFi Shield embeds an SP3485 transceiver and other components as shown on the schematic here:
-
-![Schematic](doc/schematic.png)
+![uStepper S32 WiFi Shield schematic](doc/schematic.png)
