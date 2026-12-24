@@ -23,6 +23,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SKETCH = ROOT / "firmware" / "ustepper_wifi"
 WEB = SKETCH / "web"
+PRODUCT_WEB = Path(r"D:\Onedrive\Stuff\Projekter\uStepper\S-line\Accessories\Shields\WiFi\wifi32c3\webdata")
 FQBN = (
     "esp32:esp32:esp32c3:CDCOnBoot=cdc,FlashSize=4M,PartitionScheme=custom,"
     "FlashMode=dio,FlashFreq=80,UploadSpeed=921600"
@@ -53,8 +54,19 @@ def sha256(path: Path) -> str:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--skip-embed", action="store_true")
+    parser.add_argument("--web", type=Path, default=None,
+                        help="web UI source folder (default: firmware/ustepper_wifi/web if present, otherwise the product-folder webdata)")
     parser.add_argument("--output", type=Path, default=ROOT / "dist" / "firmware")
     args = parser.parse_args()
+
+    if args.web is not None:
+        web = args.web
+    elif WEB.is_dir():
+        web = WEB
+    else:
+        web = PRODUCT_WEB
+    if not args.skip_embed and not web.is_dir():
+        raise SystemExit(f"Web UI source not found: {web}. Pass --web <path-to-webdata> or use --skip-embed.")
 
     build_dir = ROOT / ".build" / "esp32"
     out_dir = ROOT / ".build" / "esp32-out"
@@ -67,7 +79,7 @@ def main() -> None:
     if not args.skip_embed:
         run([
             sys.executable, "tools/embed_web.py",
-            "--web", str(WEB),
+            "--web", str(web),
             "--out", str(SKETCH / "src" / "generated_web.h"),
         ])
 

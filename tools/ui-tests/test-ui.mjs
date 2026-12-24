@@ -7,7 +7,7 @@ import { chromium } from 'playwright-core';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..', '..');
-const SHOTS = path.resolve(ROOT, 'docs', 'screenshots');
+const SHOTS = process.env.USTEPPER_SCREENSHOTS || path.resolve('D:\\Onedrive\\Stuff\\Projekter\\uStepper\\S-line\\Accessories\\Shields\\WiFi\\wifi32c3\\screenshots');
 const CHROME = process.env.CHROME_PATH || 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
 const BASE = 'http://127.0.0.1:8765';
 const TOKEN = 'mock-token-123';

@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import json
 import math
+import os
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -18,7 +19,13 @@ from urllib.parse import parse_qs, urlparse
 import websockets
 
 ROOT = Path(__file__).resolve().parents[2]
-WEB = ROOT / "firmware" / "ustepper_wifi" / "web"
+PRODUCT_WEB = Path(r"D:\Onedrive\Stuff\Projekter\uStepper\S-line\Accessories\Shields\WiFi\wifi32c3\webdata")
+if os.environ.get("USTEPPER_WEBDATA"):
+    WEB = Path(os.environ["USTEPPER_WEBDATA"])
+elif (ROOT / "firmware" / "ustepper_wifi" / "web").is_dir():
+    WEB = ROOT / "firmware" / "ustepper_wifi" / "web"
+else:
+    WEB = PRODUCT_WEB
 HTTP_PORT = 8765
 WS_PORT = 81
 TOKEN = "mock-token-123"

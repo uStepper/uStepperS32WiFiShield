@@ -8,7 +8,7 @@ const ROOT = path.resolve(HERE, '..', '..');
 const CHROME = process.env.CHROME_PATH || 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
 const BASE = process.env.DEVICE_BASE || 'http://192.168.4.1';
 const PASSWORD = process.env.DEVICE_PASSWORD || 'BenchPass123!';
-const SHOTS = path.resolve(ROOT, 'docs', 'screenshots');
+const SHOTS = process.env.USTEPPER_SCREENSHOTS || path.resolve('D:\\Onedrive\\Stuff\\Projekter\\uStepper\\S-line\\Accessories\\Shields\\WiFi\\wifi32c3\\screenshots');
 
 function assert(c, m) { if (!c) throw new Error('ASSERT: ' + m); console.log('PASS', m); }
 

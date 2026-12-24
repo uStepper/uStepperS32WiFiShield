@@ -11,3 +11,8 @@ tools/flasher/dist/
 *.spec.bak
 .DS_Store
 Thumbs.db
+
+# Generated / non-git assets (kept in the product folder on OneDrive)
+docs/
+doc/
+firmware/ustepper_wifi/web/
