@@ -25,6 +25,11 @@ struct Settings {
   float maxAcceleration = 100.0f;
   uint16_t runCurrent = 0xFFFF;  // sentinel: leave the S32 default untouched
 
+  float homingVelocity = 40.0f;
+  uint16_t homingDirection = 1;   // 0 = CCW, 1 = CW
+  int16_t homingThreshold = 4;    // StallGuard threshold -64..63
+  uint16_t homingTimeout = 60;    // seconds, 1..600
+
   uint16_t stiffness = 2;
   float complianceTorque = 20.0f;
   float torqueLimit = 100.0f;
@@ -42,6 +47,7 @@ enum MotionOwner : uint8_t {
   OWNER_GUI = 1,
   OWNER_PLAYBACK = 2,
   OWNER_RS485 = 3,
+  OWNER_HOMING = 4,
 };
 
 struct PlaybackInfo {
@@ -101,7 +107,11 @@ bool appSetStream(uint16_t control, float value, String &error);
 void appStopStream(bool sendStop);
 
 // Manual control
-bool appSetMode(const String &mode, String &error);
+bool appSetLoopMode(int mode, String &error);
+bool appSetMotionMode(int mode, String &error);
+bool appSetBrakeMode(int mode, String &error);
+bool appStartHoming(String &error);
+bool appAbortHoming(String &error);
 bool appMove(float value, bool relative, String &error);
 bool appStopHold(String &error);
 bool appFreewheel(String &error);

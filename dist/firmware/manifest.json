@@ -10,11 +10,11 @@
     "file": "uStepperWiFi-2.0.0-factory.bin",
     "offset": "0x0",
     "size": 4194304,
-    "sha256": "503ab56cade315ccbbfe9688d1cd1f187c2a218e4bbcb5563aeec0fa037a8549"
+    "sha256": "536f370ab0ac8e07938195f5c5f5375b25dadf1498c824025f1f9c07093ae7ce"
   },
   "ota": {
     "file": "uStepperWiFi-2.0.0-ota.bin",
-    "size": 1487456,
-    "sha256": "fde52fb28f800efe59e91d8ef20020ced10bdbf691516df8dca633dc0b372fd2"
+    "size": 1497552,
+    "sha256": "7d06cc83a46cf144137477c2d9e0a6a0c52420832dbc873222b30db8cce2e667"
   }
 }

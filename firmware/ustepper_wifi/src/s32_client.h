@@ -50,6 +50,14 @@ enum Reg : uint16_t {
   REG_OVERRUNS = 68,
   REG_CAL_FAULT = 69,
 
+  REG_HOMING_VELOCITY = 80,
+  REG_HOMING_DIRECTION = 82,
+  REG_HOMING_THRESHOLD = 83,
+  REG_HOMING_TIMEOUT = 84,
+  REG_HOMING_CONTROL = 85,
+  REG_HOMING_STATE = 86,
+  REG_HOMING_RESULT = 87,
+
   REG_PROFILE = 70,
   REG_CAPS = 71,
   REG_STREAM_STATUS = 72,
@@ -95,6 +103,14 @@ enum Capability : uint16_t {
   CAP_TRAJECTORY = 0x0004,
   CAP_IO = 0x0008,
   CAP_STREAM_MODES = 0x0010,
+  CAP_HOMING = 0x0020,
+};
+
+enum HomingState : uint16_t {
+  HOMING_IDLE = 0,
+  HOMING_RUNNING = 1,
+  HOMING_COMPLETED = 2,
+  HOMING_FAILED = 3,
 };
 
 enum TrajState : uint16_t {
@@ -157,6 +173,14 @@ struct State {
   uint16_t trajLastError = 0;
   uint16_t trajSampleMs = 50;
 
+  // Homing (profile 2, CAP_HOMING)
+  uint16_t homingState = 0;
+  uint16_t homingResult = 0;
+  float homingVelocity = 40.0f;
+  uint16_t homingDirection = 1;
+  int16_t homingThreshold = 4;
+  uint16_t homingTimeout = 60;
+
   // Slow configuration shadow
   float targetAngle = 0.0f;
   float targetRpm = 0.0f;
@@ -200,6 +224,8 @@ struct State {
   bool streamCapable() const { return v2 && (caps & CAP_STREAM) != 0; }
   bool trajectoryCapable() const { return v2 && (caps & CAP_TRAJECTORY) != 0; }
   bool ioCapable() const { return v2 && (caps & CAP_IO) != 0; }
+  bool homingCapable() const { return v2 && (caps & CAP_HOMING) != 0; }
+  bool homingActive() const { return homingState == HOMING_RUNNING; }
   bool torqueReady() const { return torqueCapable() && (torqueStatus & 0x0001); }
   bool outputsEnabled() const { return (torqueStatus & 0x0002) != 0; }
   bool currentSaturated() const { return (torqueStatus & 0x0008) != 0; }
@@ -228,6 +254,9 @@ class Client {
   // High-level commands
   bool setLoopMode(uint8_t mode);
   bool setOpMode(uint16_t mode);
+  bool setBrakeMode(uint8_t mode);
+  bool startHoming(float velocity, uint8_t direction, int16_t threshold, uint16_t timeoutSec);
+  bool abortHoming();
   bool stopHold();
   bool freewheel();
   bool zeroPosition();

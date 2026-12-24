@@ -53,6 +53,10 @@ static void loadSettings() {
   g_settings.maxVelocity = prefs.getFloat("maxVel", 500.0f);
   g_settings.maxAcceleration = prefs.getFloat("maxAcc", 100.0f);
   g_settings.runCurrent = prefs.getUShort("runCur", 0xFFFF);
+  g_settings.homingVelocity = prefs.getFloat("homeVel", 40.0f);
+  g_settings.homingDirection = prefs.getUShort("homeDir", 1);
+  g_settings.homingThreshold = (int16_t)prefs.getShort("homeThr", 4);
+  g_settings.homingTimeout = prefs.getUShort("homeTmo", 60);
   g_settings.stiffness = prefs.getUShort("stiff", 2);
   g_settings.complianceTorque = prefs.getFloat("compTq", 20.0f);
   g_settings.torqueLimit = prefs.getFloat("tqLim", 100.0f);
@@ -83,6 +87,10 @@ static void persistSettings() {
   prefs.putFloat("maxVel", g_settings.maxVelocity);
   prefs.putFloat("maxAcc", g_settings.maxAcceleration);
   prefs.putUShort("runCur", g_settings.runCurrent);
+  prefs.putFloat("homeVel", g_settings.homingVelocity);
+  prefs.putUShort("homeDir", g_settings.homingDirection);
+  prefs.putShort("homeThr", g_settings.homingThreshold);
+  prefs.putUShort("homeTmo", g_settings.homingTimeout);
   prefs.putUShort("stiff", g_settings.stiffness);
   prefs.putFloat("compTq", g_settings.complianceTorque);
   prefs.putFloat("tqLim", g_settings.torqueLimit);
@@ -273,6 +281,10 @@ bool appFactoryReset(bool eraseJobs) {
   g_settings.maxVelocity = 500.0f;
   g_settings.maxAcceleration = 100.0f;
   g_settings.runCurrent = 0xFFFF;
+  g_settings.homingVelocity = 40.0f;
+  g_settings.homingDirection = 1;
+  g_settings.homingThreshold = 4;
+  g_settings.homingTimeout = 60;
   g_settings.stiffness = 2;
   g_settings.complianceTorque = 20.0f;
   g_settings.torqueLimit = 100.0f;
@@ -410,11 +422,17 @@ static void clearOwnerIfIdle(uint32_t now) {
     }
   } else if (g_owner == OWNER_PLAYBACK && !g_playback.active) {
     g_owner = OWNER_NONE;
+  } else if (g_owner == OWNER_HOMING && !g_s32.state.homingActive()) {
+    g_owner = OWNER_NONE;
   }
 }
 
 static bool takeManualControl(uint32_t now, String &error) {
   if (!configuredAndLinked(error)) return false;
+  if (g_s32.state.homingActive() || g_owner == OWNER_HOMING) {
+    error = "Homing is running. Wait for it to finish or stop it first.";
+    return false;
+  }
   if (g_playback.active) {
     error = "Stop replay before controlling the motor manually";
     return false;
@@ -435,6 +453,22 @@ static bool takeManualControl(uint32_t now, String &error) {
   return true;
 }
 
+static bool refreshModeCache() {
+  uint16_t regs[2] = {0, 0};
+  bool ok = false;
+  if (g_s32.read(s32::REG_BRAKE_MODE, 2, regs)) {
+    g_s32.state.brakeMode = regs[0];
+    g_s32.state.opMode = regs[1];
+    ok = true;
+  }
+  uint16_t loop = 0;
+  if (g_s32.read(s32::REG_LOOP_MODE, 1, &loop)) {
+    g_s32.state.loopMode = loop;
+    ok = true;
+  }
+  return ok;
+}
+
 // ---------------------------------------------------------------------------
 // Motor configuration / inputs
 // ---------------------------------------------------------------------------
@@ -453,6 +487,12 @@ static void applyMotorSettings() {
   g_s32.writeFloat(s32::REG_MAX_ACCEL, g_settings.maxAcceleration);
   if (g_settings.runCurrent != 0xFFFF) {
     g_s32.write(s32::REG_RUN_CURRENT, g_settings.runCurrent);
+  }
+  if (g_s32.state.homingCapable()) {
+    g_s32.writeFloat(s32::REG_HOMING_VELOCITY, g_settings.homingVelocity);
+    g_s32.write(s32::REG_HOMING_DIRECTION, g_settings.homingDirection);
+    g_s32.write(s32::REG_HOMING_THRESHOLD, (uint16_t)g_settings.homingThreshold);
+    g_s32.write(s32::REG_HOMING_TIMEOUT, g_settings.homingTimeout);
   }
   if (g_s32.state.torqueCapable()) {
     g_s32.writeFloat(s32::REG_COMPLIANCE, g_settings.complianceTorque);
@@ -506,6 +546,10 @@ void appStopStream(bool sendStop) { stopStreamInternal(sendStop); }
 bool appSetStream(uint16_t control, float value, String &error) {
   uint32_t now = millis();
   if (!configuredAndLinked(error)) return false;
+  if (g_s32.state.homingActive() || g_owner == OWNER_HOMING) {
+    error = "Homing is running. Wait for it to finish or stop it first.";
+    return false;
+  }
   if (control == 0) {
     stopStreamInternal(true);
     return true;
@@ -536,7 +580,7 @@ bool appSetStream(uint16_t control, float value, String &error) {
   }
   if (control == 3) {
     if (!g_s32.state.torqueCapable()) {
-      error = "Apply force requires compliant S32 firmware";
+      error = "Direct torque requires compliant S32 firmware";
       return false;
     }
     value = constrain(value, -100.0f, 100.0f);
@@ -584,6 +628,10 @@ static void updateStream(uint32_t now) {
 // ---------------------------------------------------------------------------
 bool appStartRecording(String &error) {
   if (!configuredAndLinked(error)) return false;
+  if (g_s32.state.homingActive() || g_owner == OWNER_HOMING) {
+    error = "Wait for homing to finish before recording";
+    return false;
+  }
   if (g_playback.active) {
     error = "Stop replay before recording";
     return false;
@@ -719,6 +767,10 @@ static void stopPlaybackInternal(bool sendAbort, const String &message = "") {
 
 static bool startPlaybackInternal(const Job &job, float speed, bool repeat, String &error) {
   if (!configuredAndLinked(error)) return false;
+  if (g_s32.state.homingActive() || g_owner == OWNER_HOMING) {
+    error = "Wait for homing to finish before replaying";
+    return false;
+  }
   if (!g_s32.state.trajectoryCapable()) {
     error = "The connected S32 firmware does not support buffered replay";
     return false;
@@ -950,45 +1002,174 @@ static void updatePlayback(uint32_t now) {
 // ---------------------------------------------------------------------------
 // High-level commands
 // ---------------------------------------------------------------------------
-bool appSetMode(const String &mode, String &error) {
-  if (mode == "free") return appFreewheel(error);
-  uint32_t now = millis();
-  if (!takeManualControl(now, error)) return false;
+bool appSetLoopMode(int mode, String &error) {
+  if (mode < 0 || mode > 3) { error = "Unknown loop mode"; return false; }
+  if (mode == s32::LOOP_COMPLIANT || mode == s32::LOOP_DIRECT_TORQUE) {
+    if (!g_s32.state.torqueCapable()) {
+      error = "Compliant and Direct torque need compliant S32 firmware";
+      return false;
+    }
+    if (!g_s32.state.torqueReady()) {
+      error = "Compliant and Direct torque need a successful torque calibration";
+      return false;
+    }
+  }
+  if (!takeManualControl(millis(), error)) return false;
+  // Stop any existing motion without leaving a pending stream or move.
+  g_s32.write(s32::REG_STOP_HOLD, 1);
+  g_s32.write(s32::REG_STREAM_CONTROL, 0);
+  delayKeepRs485(40);
+  if (!g_s32.setLoopMode((uint8_t)mode)) {
+    error = "The S32 rejected the loop mode";
+    return false;
+  }
+  delayKeepRs485(40);
+  uint16_t actual = 0xFFFF;
+  if (!g_s32.read(s32::REG_LOOP_MODE, 1, &actual) || actual != (uint16_t)mode) {
+    error = "The S32 did not switch to that loop mode";
+    return false;
+  }
+  g_s32.state.loopMode = actual;
+  return true;
+}
 
-  if (mode == "hold") {
-    if (!g_s32.write(s32::REG_OP_MODE, 0)) { error = "S32 write failed"; return false; }
-    if (!g_s32.setLoopMode(s32::LOOP_CLOSED)) { error = "Could not select Hold position"; return false; }
-    return true;
+bool appSetMotionMode(int mode, String &error) {
+  if (!(mode == s32::OP_ABSOLUTE || mode == s32::OP_SPEED || mode == s32::OP_REL_ANGLE)) {
+    error = "Unknown motion mode";
+    return false;
   }
-  if (mode == "spring") {
-    if (!g_s32.state.torqueReady()) {
-      error = "Compliant control is not available. Check torque calibration and S32 firmware.";
+  if (!takeManualControl(millis(), error)) return false;
+  refreshModeCache();
+  const s32::State &s = g_s32.state;
+  if (s.loopMode == s32::LOOP_DIRECT_TORQUE) {
+    error = "Motion mode is not used in Direct torque. Select Closed loop or Compliant first.";
+    return false;
+  }
+  if (mode == s32::OP_SPEED) {
+    // Preload zero speed so selecting Speed cannot start with a stale RPM.
+    if (!g_s32.writeFloat(s32::REG_TARGET_RPM, 0.0f)) {
+      error = "Could not prepare speed mode";
       return false;
     }
-    if (!g_s32.write(s32::REG_OP_MODE, 0)) { error = "S32 write failed"; return false; }
-    if (!g_s32.setOutputs(true)) { error = "Could not enable torque outputs"; return false; }
-    if (!g_s32.setLoopMode(s32::LOOP_COMPLIANT)) { error = "Could not select Spring to position"; return false; }
-    return true;
-  }
-  if (mode == "speed") {
-    if (!g_s32.write(s32::REG_TARGET_RPM, 0)) { error = "S32 write failed"; return false; }
-    if (!g_s32.setLoopMode(s32::LOOP_CLOSED)) { error = "Could not select Turn continuously"; return false; }
-    if (!g_s32.write(s32::REG_OP_MODE, s32::OP_SPEED)) { error = "Could not select speed mode"; return false; }
-    return true;
-  }
-  if (mode == "force") {
-    if (!g_s32.state.torqueReady()) {
-      error = "Torque control is not available. Check motor calibration and S32 firmware.";
+    delayKeepRs485(20);
+    if (!g_s32.setOpMode(s32::OP_SPEED)) {
+      error = "Could not select Speed";
       return false;
     }
-    // Start from zero torque; a stale direct-torque register must not kick.
-    if (!g_s32.writeFloat(s32::REG_DIRECT_TORQUE, 0.0f)) { error = "S32 write failed"; return false; }
-    if (!g_s32.setOutputs(true)) { error = "Could not enable torque outputs"; return false; }
-    if (!g_s32.setLoopMode(s32::LOOP_DIRECT_TORQUE)) { error = "Could not select Apply force"; return false; }
-    return true;
+  } else if (mode == s32::OP_ABSOLUTE) {
+    if (s.opMode == s32::OP_SPEED) {
+      g_s32.writeFloat(s32::REG_TARGET_RPM, 0.0f);
+      delayKeepRs485(30);
+    }
+    if (s.opMode != s32::OP_ABSOLUTE) {
+      // Preload the current position so the switch cannot jump to an old angle.
+      if (!g_s32.writeFloat(s32::REG_TARGET_ANGLE, s.position())) {
+        error = "Could not prepare Absolute Angle mode";
+        return false;
+      }
+      delayKeepRs485(20);
+    }
+    if (!g_s32.setOpMode(s32::OP_ABSOLUTE)) {
+      error = "Could not select Absolute Angle";
+      return false;
+    }
+  } else {
+    if (s.opMode == s32::OP_SPEED) {
+      g_s32.writeFloat(s32::REG_TARGET_RPM, 0.0f);
+      delayKeepRs485(30);
+    }
+    if (!g_s32.setOpMode(s32::OP_REL_ANGLE)) {
+      error = "Could not select Relative Angle";
+      return false;
+    }
   }
-  error = "Unknown mode";
-  return false;
+  delayKeepRs485(40);
+  uint16_t actual = 0xFFFF;
+  if (!g_s32.read(s32::REG_OP_MODE, 1, &actual) || actual != (uint16_t)mode) {
+    error = "The S32 did not switch to that motion mode";
+    return false;
+  }
+  g_s32.state.opMode = actual;
+  return true;
+}
+
+bool appSetBrakeMode(int mode, String &error) {
+  if (mode < 0 || mode > 3) { error = "Unknown brake mode"; return false; }
+  refreshModeCache();
+  const bool torqueLoop = g_s32.state.loopMode == s32::LOOP_COMPLIANT ||
+                          g_s32.state.loopMode == s32::LOOP_DIRECT_TORQUE;
+  if (torqueLoop && (mode == 1 || mode == 2)) {
+    error = "Cool brake and Hard brake are not available in Compliant or Direct torque";
+    return false;
+  }
+  if (mode == 3 && !g_s32.state.torqueReady()) {
+    error = "Compliant stop needs a successful torque calibration";
+    return false;
+  }
+  if (!takeManualControl(millis(), error)) return false;
+  if (!g_s32.setBrakeMode((uint8_t)mode)) {
+    error = "The S32 rejected the brake mode";
+    return false;
+  }
+  delayKeepRs485(40);
+  uint16_t actual = 0xFFFF;
+  if (!g_s32.read(s32::REG_BRAKE_MODE, 1, &actual) || actual != (uint16_t)mode) {
+    error = "The S32 did not accept that brake mode";
+    return false;
+  }
+  g_s32.state.brakeMode = actual;
+  return true;
+}
+
+bool appStartHoming(String &error) {
+  if (!configuredAndLinked(error)) return false;
+  if (!g_s32.state.homingCapable()) {
+    error = "Homing needs extended S32 firmware with homing support";
+    return false;
+  }
+  if (!takeManualControl(millis(), error)) return false;
+  g_owner = OWNER_HOMING;
+  g_ownerSetMs = millis();
+  if (!g_s32.startHoming(g_settings.homingVelocity, (uint8_t)g_settings.homingDirection,
+                         g_settings.homingThreshold, g_settings.homingTimeout)) {
+    g_owner = OWNER_NONE;
+    error = "Could not start homing";
+    return false;
+  }
+  g_s32.state.homingState = s32::HOMING_RUNNING;
+  g_s32.state.homingResult = 0;
+  delayKeepRs485(90);
+  uint16_t regs[2] = {s32::HOMING_IDLE, 0};
+  if (g_s32.read(s32::REG_HOMING_STATE, 2, regs)) {
+    g_s32.state.homingState = regs[0];
+    g_s32.state.homingResult = regs[1];
+    if (regs[0] == s32::HOMING_FAILED) {
+      g_owner = OWNER_NONE;
+      if (regs[1] == 1) error = "Homing settings are outside the allowed range";
+      else if (regs[1] == 5) error = "A Hold input is active. Release the contact first.";
+      else if (regs[1] == 4) error = "An input condition is open";
+      else error = "The S32 rejected the homing start";
+      return false;
+    }
+  }
+  return true;
+}
+
+bool appAbortHoming(String &error) {
+  if (!configuredAndLinked(error)) return false;
+  if (!g_s32.state.homingCapable()) {
+    error = "Homing is not supported by this S32 firmware";
+    return false;
+  }
+  if (!g_s32.abortHoming()) {
+    error = "The S32 did not accept the homing abort";
+    return false;
+  }
+  delayKeepRs485(60);
+  g_s32.state.homingState = s32::HOMING_FAILED;
+  g_s32.state.homingResult = 6;
+  if (g_owner == OWNER_HOMING) g_owner = OWNER_NONE;
+  return true;
 }
 
 bool appMove(float value, bool relative, String &error) {
@@ -997,16 +1178,47 @@ bool appMove(float value, bool relative, String &error) {
     error = "Target must be between -36000 and +36000 degrees";
     return false;
   }
-  if (relative && g_s32.state.opMode == s32::OP_REL_ANGLE && g_s32.state.motorState != 0) {
-    error = "Wait for the current relative move to finish";
+  refreshModeCache();
+  const s32::State &s = g_s32.state;
+  if (s.loopMode == s32::LOOP_DIRECT_TORQUE) {
+    error = "Moves are not available in Direct torque. Select Closed loop or Compliant first.";
     return false;
   }
-  if (g_s32.state.loopMode == s32::LOOP_DIRECT_TORQUE) {
-    if (!g_s32.ensurePositionMode(false)) { error = "Could not select a position mode"; return false; }
+  if (relative) {
+    if (s.opMode == s32::OP_REL_ANGLE && s.motorState != 0) {
+      error = "Wait for the current relative move to finish";
+      return false;
+    }
+    if (s.opMode == s32::OP_SPEED) {
+      g_s32.writeFloat(s32::REG_TARGET_RPM, 0.0f);
+      delayKeepRs485(30);
+    }
+    if (!g_s32.moveRelative(value)) { error = "Could not start relative move"; return false; }
     delayKeepRs485(40);
+    g_s32.state.opMode = s32::OP_REL_ANGLE;
+    return true;
   }
-  bool ok = relative ? g_s32.moveRelative(value) : g_s32.moveAbsolute(value);
-  if (!ok) { error = relative ? "Could not start relative move" : "Could not start move"; return false; }
+  if (s.opMode == s32::OP_SPEED) {
+    g_s32.writeFloat(s32::REG_TARGET_RPM, 0.0f);
+    delayKeepRs485(30);
+  }
+  if (s.opMode != s32::OP_ABSOLUTE) {
+    // Preload the current position before selecting Absolute Angle so the
+    // S32 cannot jump to a stale target.
+    if (!g_s32.writeFloat(s32::REG_TARGET_ANGLE, s.position())) {
+      error = "Could not prepare Absolute Angle mode";
+      return false;
+    }
+    delayKeepRs485(20);
+    if (!g_s32.setOpMode(s32::OP_ABSOLUTE)) {
+      error = "Could not select Absolute Angle";
+      return false;
+    }
+    delayKeepRs485(30);
+  }
+  if (!g_s32.moveAbsolute(value)) { error = "Could not start move"; return false; }
+  delayKeepRs485(30);
+  g_s32.state.opMode = s32::OP_ABSOLUTE;
   return true;
 }
 
@@ -1053,6 +1265,10 @@ bool appFreewheel(String &error) {
 
 bool appZero(String &error) {
   if (!configuredAndLinked(error)) return false;
+  if (g_s32.state.homingActive() || g_owner == OWNER_HOMING) {
+    error = "Wait for homing to finish before setting zero";
+    return false;
+  }
   if (g_playback.active || g_stream.active) { error = "Stop motion before setting zero"; return false; }
   if (motionBlockedByRs485(millis())) { error = "The RS485 master is currently controlling motion"; return false; }
   if (!g_s32.zeroPosition()) { error = "Could not set zero"; return false; }
@@ -1087,9 +1303,35 @@ bool appApplyConfig(const String &body, String &error) {
   }
   if (doc["runCurrent"].is<int>()) {
     int v = doc["runCurrent"] | 0;
-    if (v < 1 || v > 100) { error = "Running current must be 1 to 100%"; return false; }
+    if (v < 1 || v > 100) { error = "Run current must be 1 to 100%"; return false; }
     if (!g_s32.write(s32::REG_RUN_CURRENT, (uint16_t)v)) { error = "Could not save running current"; return false; }
     g_settings.runCurrent = (uint16_t)v;
+  }
+  if (doc["homingVelocity"].is<float>() || doc["homingDirection"].is<int>() ||
+      doc["homingThreshold"].is<int>() || doc["homingTimeout"].is<int>()) {
+    if (!g_s32.state.homingCapable()) {
+      error = "Homing settings need extended S32 firmware with homing support";
+      return false;
+    }
+    float vel = doc["homingVelocity"] | g_settings.homingVelocity;
+    int dir = doc["homingDirection"] | (int)g_settings.homingDirection;
+    int thr = doc["homingThreshold"] | (int)g_settings.homingThreshold;
+    int tmo = doc["homingTimeout"] | (int)g_settings.homingTimeout;
+    if (!inRange(vel, 10.0f, 1000.0f)) { error = "Homing velocity must be 10 to 1000 RPM"; return false; }
+    if (dir != 0 && dir != 1) { error = "Homing direction must be CCW or CW"; return false; }
+    if (thr < -64 || thr > 63) { error = "Homing threshold must be -64 to 63"; return false; }
+    if (tmo < 1 || tmo > 600) { error = "Homing timeout must be 1 to 600 seconds"; return false; }
+    if (!g_s32.writeFloat(s32::REG_HOMING_VELOCITY, vel) ||
+        !g_s32.write(s32::REG_HOMING_DIRECTION, (uint16_t)dir) ||
+        !g_s32.write(s32::REG_HOMING_THRESHOLD, (uint16_t)(int16_t)thr) ||
+        !g_s32.write(s32::REG_HOMING_TIMEOUT, (uint16_t)tmo)) {
+      error = "Could not save homing settings";
+      return false;
+    }
+    g_settings.homingVelocity = vel;
+    g_settings.homingDirection = (uint16_t)dir;
+    g_settings.homingThreshold = (int16_t)thr;
+    g_settings.homingTimeout = (uint16_t)tmo;
   }
   if (doc["stiffness"].is<int>()) {
     int v = doc["stiffness"] | 3;
@@ -1209,8 +1451,8 @@ static bool rsSerialStarted = false;
 static bool isMotionRegister(uint16_t addr) {
   // Commands that can move, stop, release, zero or re-arm the motor.
   return (addr >= 8 && addr <= 17) || (addr >= 22 && addr <= 23) ||
-         (addr >= 47 && addr <= 51) || (addr >= 100 && addr <= 104) ||
-         (addr >= 110 && addr <= 123);
+         (addr >= 47 && addr <= 51) || (addr >= 80 && addr <= 87) ||
+         (addr >= 100 && addr <= 104) || (addr >= 110 && addr <= 123);
 }
 
 static bool requestWritesMotion(uint8_t func, uint16_t addr, uint16_t count, uint16_t singleValue) {
@@ -1226,7 +1468,7 @@ static bool requestWritesMotion(uint8_t func, uint16_t addr, uint16_t count, uin
 
 static bool rs485MotionAllowed() {
   if (g_playback.active || g_stream.active) return false;
-  if (g_owner == OWNER_GUI) return false;
+  if (g_owner == OWNER_GUI || g_owner == OWNER_HOMING) return false;
   return true;
 }
 
@@ -1346,7 +1588,8 @@ static void rs485HandleFrame(const uint8_t *frame, size_t len) {
     if (addr >= 128) { rs485SendException(unit, func, modbus::EX_ILLEGAL_ADDRESS); return; }
     const bool motion = requestWritesMotion(func, addr, 1, value);
     const bool isStop = (addr == s32::REG_STOP_HOLD && value != 0) ||
-                        (addr == s32::REG_BRAKE_MODE && value == 3);
+                        (addr == s32::REG_BRAKE_MODE && value == 3) ||
+                        (addr == s32::REG_HOMING_CONTROL && value == 2);
     // Stop/hold is always accepted and clears ownership, even while this
     // browser or a replay is streaming motion.
     if (motion && !isStop && !rs485MotionAllowed()) {
@@ -1395,7 +1638,8 @@ static void rs485HandleFrame(const uint8_t *frame, size_t len) {
     for (uint16_t i = 0; i < count; i++) {
       const uint16_t regAddr = (uint16_t)(addr + i);
       if ((regAddr == s32::REG_STOP_HOLD && regs[i] != 0) ||
-          (regAddr == s32::REG_BRAKE_MODE && regs[i] == 3)) {
+          (regAddr == s32::REG_BRAKE_MODE && regs[i] == 3) ||
+          (regAddr == s32::REG_HOMING_CONTROL && regs[i] == 2)) {
         isStop = true;
       }
     }
@@ -1499,6 +1743,7 @@ static const char *ownerName(MotionOwner owner) {
     case OWNER_GUI: return "gui";
     case OWNER_PLAYBACK: return "playback";
     case OWNER_RS485: return "rs485";
+    case OWNER_HOMING: return "homing";
     default: return "none";
   }
 }
@@ -1575,6 +1820,21 @@ static void addMotion(JsonObject m) {
   m["streamCapable"] = s.streamCapable();
   m["trajectoryCapable"] = s.trajectoryCapable();
   m["ioCapable"] = s.ioCapable();
+  m["homingCapable"] = s.homingCapable();
+
+  JsonObject hm = m["homing"].to<JsonObject>();
+  hm["capable"] = s.homingCapable();
+  hm["active"] = s.homingActive();
+  hm["state"] = s.homingState;
+  hm["result"] = s.homingResult;
+  hm["velocity"] = s.homingVelocity;
+  hm["direction"] = s.homingDirection;
+  hm["threshold"] = s.homingThreshold;
+  hm["timeout"] = s.homingTimeout;
+  hm["configuredVelocity"] = g_settings.homingVelocity;
+  hm["configuredDirection"] = g_settings.homingDirection;
+  hm["configuredThreshold"] = g_settings.homingThreshold;
+  hm["configuredTimeout"] = g_settings.homingTimeout;
 
   JsonObject st = m["stream"].to<JsonObject>();
   st["active"] = g_stream.active;

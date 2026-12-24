@@ -169,12 +169,48 @@ static void handleStreamRest() {
   sendOk();
 }
 
-static void handleMode() {
+static bool readIntField(const char *name, int &out) {
   JsonDocument doc;
   String error;
-  if (!readJson(doc, error)) { sendError(400, error); return; }
-  String mode = jsonString(doc["mode"]);
-  if (!appSetMode(mode, error)) { sendError(409, error); return; }
+  if (!readJson(doc, error)) return false;
+  if (!doc[name].is<int>()) return false;
+  out = doc[name] | 0;
+  return true;
+}
+
+static void handleLoopMode() {
+  int mode = -1;
+  if (!readIntField("mode", mode)) { sendError(400, "Missing loop mode"); return; }
+  String error;
+  if (!appSetLoopMode(mode, error)) { sendError(409, error); return; }
+  sendOk();
+}
+
+static void handleMotionMode() {
+  int mode = -1;
+  if (!readIntField("mode", mode)) { sendError(400, "Missing motion mode"); return; }
+  String error;
+  if (!appSetMotionMode(mode, error)) { sendError(409, error); return; }
+  sendOk();
+}
+
+static void handleBrakeMode() {
+  int mode = -1;
+  if (!readIntField("mode", mode)) { sendError(400, "Missing brake mode"); return; }
+  String error;
+  if (!appSetBrakeMode(mode, error)) { sendError(409, error); return; }
+  sendOk();
+}
+
+static void handleHome() {
+  String error;
+  if (!appStartHoming(error)) { sendError(409, error); return; }
+  sendOk();
+}
+
+static void handleHomeAbort() {
+  String error;
+  if (!appAbortHoming(error)) { sendError(409, error); return; }
   sendOk();
 }
 
@@ -550,9 +586,25 @@ static void registerRoutes() {
     if (!requireAuthOr401()) return;
     handleStreamRest();
   });
-  server.on("/api/control/mode", HTTP_POST, []() {
+  server.on("/api/control/loop-mode", HTTP_POST, []() {
     if (!requireAuthOr401()) return;
-    handleMode();
+    handleLoopMode();
+  });
+  server.on("/api/control/motion-mode", HTTP_POST, []() {
+    if (!requireAuthOr401()) return;
+    handleMotionMode();
+  });
+  server.on("/api/control/brake-mode", HTTP_POST, []() {
+    if (!requireAuthOr401()) return;
+    handleBrakeMode();
+  });
+  server.on("/api/control/home", HTTP_POST, []() {
+    if (!requireAuthOr401()) return;
+    handleHome();
+  });
+  server.on("/api/control/home-abort", HTTP_POST, []() {
+    if (!requireAuthOr401()) return;
+    handleHomeAbort();
   });
   server.on("/api/control/move", HTTP_POST, []() {
     if (!requireAuthOr401()) return;

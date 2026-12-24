@@ -23,7 +23,7 @@ dark mode.
 |---|---|
 | Flash the shield and make the first move | [Flashing](https://ustepper.com/docs/usteppers32wifi/html/getting-started/flashing.html) &middot; [Getting started](https://ustepper.com/docs/usteppers32wifi/html/getting-started/index.html) &middot; [First motion](https://ustepper.com/docs/usteppers32wifi/html/getting-started/first-motion.html) |
 | Use the shield with Home Assistant (single firmware) | [Home Assistant integration](https://ustepper.com/docs/usteppers32wifi/html/getting-started/ha-integration.html) |
-| Understand the four motion cards and Stop/Hold | [Control modes](https://ustepper.com/docs/usteppers32wifi/html/concepts/control-modes.html) &middot; [Safety & limits](https://ustepper.com/docs/usteppers32wifi/html/concepts/safety.html) |
+| Understand loop, motion and brake modes and homing | [Control modes](https://ustepper.com/docs/usteppers32wifi/html/concepts/control-modes.html) &middot; [Safety & limits](https://ustepper.com/docs/usteppers32wifi/html/concepts/safety.html) |
 | Record a path and replay it | [Teach & replay](https://ustepper.com/docs/usteppers32wifi/html/concepts/recording-and-replay.html) &middot; [Record & replay guide](https://ustepper.com/docs/usteppers32wifi/html/guides/record-and-replay.html) |
 | Wire a switch to D0/D1/D7/D8 | [Inputs & triggers](https://ustepper.com/docs/usteppers32wifi/html/concepts/inputs.html) &middot; [Configure inputs](https://ustepper.com/docs/usteppers32wifi/html/guides/configure-inputs.html) |
 | Connect a Modbus master over RS485 | [RS485 gateway](https://ustepper.com/docs/usteppers32wifi/html/concepts/rs485-gateway.html) &middot; [Modbus over RS485](https://ustepper.com/docs/usteppers32wifi/html/guides/rs485.html) &middot; [Register map](https://ustepper.com/docs/usteppers32wifi/html/reference/register-map.html) |
@@ -48,10 +48,13 @@ dark mode.
    open <http://192.168.4.1>.
 4. **Name it and choose a password** (8-63 characters). The hotspot restarts
    with WPA2 using that password; rejoin it and log in.
-5. **Make a move.** Choose **Hold position**, **Spring to position**, **Turn
-   continuously** or **Apply force**. The supplied S32 sketch boots de-energised
-   in freewheel; no torque is applied until Spring or Force is selected. Start
-   with the default Gentle stiffness and 20% spring force.
+5. **Make a move.** Choose **Loop mode**, **Motion mode** and **Brake mode**.
+   The options match the S32 register map and Home Assistant integration:
+   Open loop, Closed loop, Compliant, Direct torque; Absolute Angle, Speed,
+   Relative Angle; Freewheel, Cool brake, Hard brake, Compliant stop. The
+   supplied S32 sketch boots de-energised in Freewheel. Select Compliant or
+   Direct torque to energise the torque controller, starting with the default
+   Gentle stiffness and 20% spring force.
 
 An optional 2.4 GHz home network can be added under Settings; the local hotspot
 and the unique mDNS name (`ustepper-xxxxxx.local`) stay available.
@@ -89,10 +92,14 @@ branch; they remain available in git history on `main`.
 
 ## Firmware behaviour in brief
 
-- **Control:** Hold position, Spring to position (compliant TORQUE), Turn
-  continuously, Apply force. Live position targets are streamed at 20 Hz; speed
-  and force are hold-to-run. S32 watchdog holds the last position if the stream
-  disappears.
+- **Control:** consistent Loop mode (Open loop, Closed loop, Compliant, Direct
+  torque), Motion mode (Absolute Angle, Speed, Relative Angle) and Brake mode
+  (Freewheel, Cool brake, Hard brake, Compliant stop). The spring-return speed
+  lever scales linearly from reverse to forward and stops on release. Angle
+  targets and relative moves use separate controls. Hard brake uses the Run
+  current. Stop applies the selected brake mode. StallGuard homing uses the
+  direction, velocity, threshold and timeout settings and restores the previous
+  loop mode afterwards.
 - **Record & replay:** up to 2 minutes / 2,400 samples at 20 Hz, stored as named
   JSON motions in LittleFS. Replay is buffered on the S32 (128-sample FIFO,
   2-second prefill), starts from the current position as offsets, supports
@@ -102,7 +109,7 @@ branch; they remain available in git history on `main`.
   replay, or run-only-while-closed gate.
 - **RS485 bridge:** Modbus RTU slave, unit ID 1-247, 9600-115200 baud, function
   codes 03/06/16, registers 0-127. External motion writes return exception
-  `0x06` while the GUI stream or replay owns motion; reads and stop/hold pass.
+  `0x06` while the GUI stream, replay or homing owns motion. Reads, Stop and homing abort pass.
   Local S32 link is 500 kbaud.
 - **Storage and update:** embedded web UI (gzip, ~200 KB), settings and
   recordings in a separate `spiffs` data partition, two 1.5 MiB OTA application

@@ -170,6 +170,14 @@ bool Client::pollSlow() {
         state.inputCounter[i] = regs[i * 2 + 1];
       }
     }
+    if (state.homingCapable() && master_.readHolding(REG_HOMING_VELOCITY, 8, regs)) {
+      state.homingVelocity = regsToFloat(regs[0], regs[1]);
+      state.homingDirection = regs[2];
+      state.homingThreshold = (int16_t)regs[3];
+      state.homingTimeout = regs[4];
+      state.homingState = regs[6];
+      state.homingResult = regs[7];
+    }
   }
   return true;
 }
@@ -201,6 +209,29 @@ bool Client::setOpMode(uint16_t mode) {
   return write(REG_OP_MODE, mode);
 }
 
+bool Client::setBrakeMode(uint8_t mode) {
+  if (mode > 3) return false;
+  return write(REG_BRAKE_MODE, mode);
+}
+
+bool Client::startHoming(float velocity, uint8_t direction, int16_t threshold,
+                         uint16_t timeoutSec) {
+  if (!state.homingCapable()) return false;
+  uint16_t lo, hi;
+  floatToRegs(velocity, lo, hi);
+  uint16_t regs[5] = {lo, hi, (uint16_t)(direction ? 1 : 0),
+                      (uint16_t)threshold, (uint16_t)timeoutSec};
+  if (!writeMany(REG_HOMING_VELOCITY, regs, 5)) return false;
+  if (!write(REG_HOMING_CONTROL, 1)) return false;
+  state.homingState = HOMING_RUNNING;
+  return true;
+}
+
+bool Client::abortHoming() {
+  if (!state.homingCapable()) return false;
+  return write(REG_HOMING_CONTROL, 2);
+}
+
 bool Client::stopHold() {
   bool ok = write(REG_STOP_HOLD, 1);
   if (state.v2) {
@@ -210,6 +241,7 @@ bool Client::stopHold() {
 }
 
 bool Client::freewheel() {
+  // Brake mode 0 also aborts a running homing inside the S32.
   bool ok = write(REG_BRAKE_MODE, 0);
   if (state.torqueCapable()) {
     write(REG_OUTPUT_ENABLE, 0);
