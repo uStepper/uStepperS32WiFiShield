@@ -1,0 +1,96 @@
+/* uStepper S32 WiFi Shield software manual — A4 pages, 2026 design system */
+.us-page{background:var(--us-white);color:var(--us-text);font-family:'Plex','Segoe UI',sans-serif;font-size:9.2pt;line-height:1.42}
+.us-wrap{top:20mm;bottom:14mm}
+.us-cover .us-wrap{top:0;bottom:0;left:0;right:0}
+.us-hdr{top:8mm}.us-hdr-rule{top:13.2mm}.us-ftr{bottom:7mm}
+p{margin:0 0 3mm 0}
+.us-lead{font-size:12.2pt;line-height:1.35;color:#1b1b1d;max-width:150mm}
+.us-h2{margin-bottom:2mm}
+.section-top{display:flex;justify-content:space-between;align-items:flex-end;gap:10mm;margin-bottom:5mm}
+.section-top .kicker{margin-bottom:1.5mm}
+.section-top h1{margin:0;font-size:25pt;line-height:1.03;font-weight:600;letter-spacing:-.03em}
+.section-top .kicker{margin-bottom:1.5mm}
+.section-intro{font-size:10pt;color:var(--us-muted);max-width:88mm;line-height:1.4}
+.gap-s{margin-top:3mm}.gap-m{margin-top:6mm}.gap-l{margin-top:9mm}
+.cols2{display:grid;grid-template-columns:1fr 1fr;gap:7mm}
+.cols3{display:grid;grid-template-columns:repeat(3,1fr);gap:5mm}
+.cols-60-40{display:grid;grid-template-columns:1.35fr 1fr;gap:7mm}
+.cols-40-60{display:grid;grid-template-columns:1fr 1.45fr;gap:7mm}
+.panel{background:var(--us-paper);padding:5mm 5.5mm}
+.panel.ink{background:var(--us-ink);color:var(--us-on-dark)}
+.panel.ink .muted{color:var(--us-on-dark-muted)}
+.panel.red{background:var(--us-red);color:var(--ink)}
+.panel.red .kicker{color:var(--ink)}
+.panel.outline{border:0.25mm solid var(--us-line);background:var(--us-white)}
+.kicker{font-family:'Plex Mono',monospace;font-size:6.8pt;font-weight:600;letter-spacing:.15em;text-transform:uppercase;color:var(--us-red)}
+.panel.ink .kicker{color:#ff7775}
+h3{font-size:11.2pt;line-height:1.2;font-weight:600;margin:0 0 2mm 0;letter-spacing:-.01em}
+h4{font-size:8.8pt;font-weight:600;margin:0 0 1mm 0}
+.small{font-size:8pt;line-height:1.4}
+.muted{color:var(--us-muted)}
+.mono{font-family:'Plex Mono',monospace}
+.red{color:var(--us-red)}
+ul,ol{margin:0;padding-left:4.5mm}
+li{margin-bottom:1.5mm}
+.cleanlist{list-style:none;padding:0}
+.cleanlist li{padding-left:5mm;position:relative}
+.cleanlist li:before{content:'';position:absolute;left:0;top:1.7mm;width:1.6mm;height:1.6mm;background:var(--us-red)}
+.steps{display:grid;gap:2.5mm}
+.step{display:grid;grid-template-columns:9mm 1fr;gap:3mm;align-items:start}
+.step-no{width:8mm;height:8mm;background:var(--us-ink);color:var(--us-white);font-family:'Plex Mono',monospace;font-size:8.5pt;font-weight:600;display:grid;place-items:center}
+.step b{display:block;font-weight:600;font-size:9.4pt}
+.step span{display:block;font-size:8.3pt;color:var(--us-muted);line-height:1.4}
+.table{width:100%;border-collapse:collapse;font-size:7.9pt;line-height:1.32}
+.table th{font-family:'Plex Mono',monospace;font-size:6.1pt;letter-spacing:.08em;text-transform:uppercase;color:var(--us-muted);text-align:left;border-bottom:0.35mm solid var(--us-ink);padding:1.6mm 1.4mm;font-weight:600}
+.table td{border-bottom:0.2mm solid var(--us-line);padding:1.6mm 1.4mm;vertical-align:top}
+.table td.num,.table th.num{text-align:right;font-family:'Plex Mono',monospace;font-variant-numeric:tabular-nums;white-space:nowrap}
+.table tr:last-child td{border-bottom:0}
+.table.zebra tr:nth-child(even) td{background:var(--us-paper)}
+.callout{border-left:1mm solid var(--us-red);background:var(--us-paper);padding:3.5mm 4mm;font-size:8.4pt;line-height:1.4}
+.callout b{font-weight:600}
+.callout.warn{border-left-color:#c9861a;background:#fff6e6}
+.callout.danger{background:var(--us-red);color:var(--ink);border-left-color:var(--ink)}
+.callout.danger b{font-weight:700}
+.ladder{display:grid;grid-template-columns:23mm 1fr;gap:0;font-size:8pt;border:0.25mm solid var(--us-line)}
+.ladder>div{padding:2.2mm 2.8mm;border-bottom:0.2mm solid var(--us-line)}
+.ladder>div:nth-last-child(-n+2){border-bottom:0}
+.ladder .tag{font-family:'Plex Mono',monospace;font-weight:600;font-size:7pt;letter-spacing:.08em;text-transform:uppercase;background:var(--us-paper)}
+.ladder .danger-tag{background:var(--us-red);color:var(--ink)}
+.kpi-row{display:grid;grid-template-columns:repeat(4,1fr);gap:3mm}
+.kpi{background:var(--us-paper);padding:3.2mm}
+.kpi b{display:block;font-family:'Plex Mono',monospace;font-size:15pt;font-weight:500;line-height:1;margin-bottom:1.5mm}
+.kpi span{font-size:7.4pt;color:var(--us-muted);line-height:1.3;display:block}
+.tag{display:inline-block;font-family:'Plex Mono',monospace;font-size:6.2pt;font-weight:600;letter-spacing:.07em;text-transform:uppercase;border:0.2mm solid var(--us-line-strong);padding:.8mm 1.5mm;color:var(--us-body)}
+.tag.red{background:var(--us-red);border-color:var(--us-red);color:var(--ink)}
+.shot-frame{border:0.25mm solid var(--us-line);background:var(--us-paper);overflow:hidden}
+.shot-frame img{display:block;width:100%;height:auto}
+.shot-crop{height:83mm;overflow:hidden}
+.shot-crop img{width:100%;height:auto;display:block}
+.shot-crop.top img{margin-top:-0px}
+.shot-crop.right img{width:118%;margin-left:-18%}
+.shot-tall{height:118mm;overflow:hidden}
+.shot-tall img{width:100%;display:block}
+.caption{font-family:'Plex Mono',monospace;font-size:6.2pt;color:var(--us-subtle);letter-spacing:.03em;margin-top:1.4mm;line-height:1.4}
+.code{background:var(--us-ink);color:#f4f4f1;padding:3.2mm 3.8mm;font-family:'Plex Mono',monospace;font-size:7pt;line-height:1.5;white-space:pre-wrap;word-break:break-word}
+.code .c{color:#9a9a9e}
+.inline-code{font-family:'Plex Mono',monospace;font-size:7.8pt;background:var(--us-paper);padding:.2mm 1mm}
+.cover{position:absolute;inset:0;background:var(--us-ink);color:var(--us-on-dark);overflow:hidden}
+.cover .cover-photo{position:absolute;right:0;top:0;width:88mm;height:297mm;object-fit:cover;object-position:48% center;filter:saturate(.85) contrast(1.02)}
+.cover .cover-fade{position:absolute;right:80mm;top:0;width:35mm;height:297mm;background:linear-gradient(90deg,var(--us-ink) 0%,rgba(11,11,12,0) 100%)}
+.cover .cover-logo{position:absolute;left:15mm;top:14mm;height:11mm}
+.cover .cover-body{position:absolute;left:15mm;top:50mm;width:118mm}
+.cover .cover-body .kicker{color:#ff7775}
+.cover .cover-body h1{font-size:45pt;line-height:.96;letter-spacing:-.045em;margin:4mm 0 6mm 0;font-weight:600;color:var(--us-on-dark)}
+.cover .cover-body .lead{color:var(--us-on-dark-muted);font-size:12pt;line-height:1.4;max-width:105mm}
+.cover .cover-meta{position:absolute;left:15mm;bottom:16mm;display:flex;gap:10mm;align-items:flex-end}
+.cover .cover-meta div{display:flex;flex-direction:column;gap:1mm}
+.cover .cover-meta span{font-family:'Plex Mono',monospace;font-size:6.4pt;text-transform:uppercase;letter-spacing:.12em;color:var(--us-on-dark-subtle)}
+.cover .cover-meta b{font-weight:500;font-size:9pt;color:var(--us-on-dark)}
+.cover .cover-red{position:absolute;left:15mm;top:151mm;width:30mm;height:1.5mm;background:var(--us-red)}
+.toc-row{display:flex;gap:4mm;padding:1.6mm 0;border-bottom:0.2mm solid var(--us-line);font-size:8.3pt}
+.toc-row b{font-family:'Plex Mono',monospace;font-weight:600;color:var(--us-red);width:6mm;flex:none}
+.toc-row span:last-child{margin-left:auto;font-family:'Plex Mono',monospace;font-size:7pt;color:var(--us-subtle)}
+.sticky-bottom{position:absolute;left:15mm;right:15mm;bottom:14mm}
+.two-col-text{columns:2;column-gap:7mm}
+.two-col-text li{break-inside:avoid}
+.footnote{font-size:7.2pt;color:var(--us-muted);line-height:1.4}

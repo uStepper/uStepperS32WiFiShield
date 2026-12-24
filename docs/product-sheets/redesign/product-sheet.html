@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<title>uStepper S32 WiFi Shield — Product sheet (2026 redesign)</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- 1 · Cover -->
+<section class="page dark cover">
+  <img class="c-logo" src="assets/logos/logo_light.png" alt="uStepper">
+  <div class="c-meta">S32 WiFi Shield · Software edition 2.0</div>
+  <img class="c-photo" src="assets/img/product_1.jpeg" alt="uStepper S32 WiFi Shield, real product photograph">
+  <div class="c-copy">
+    <div class="kicker">Product sheet · 2026</div>
+    <h1>One shield.<br>Two ways to<br>take control.</h1>
+    <p class="lead">A browser interface and a transparent Modbus RS485 bridge, running together in one ESP32-C3 firmware.</p>
+  </div>
+  <div class="c-rule"></div>
+  <div class="c-strip">
+    <div class="kpis">
+      <div class="kpi"><b>1</b><span>firmware for GUI and fieldbus</span></div>
+      <div class="kpi"><b>4</b><span>motions in plain language</span></div>
+      <div class="kpi"><b>20 Hz</b><span>live target and recording rate</span></div>
+      <div class="kpi"><b>0</b><span>filesystem upload steps</span></div>
+    </div>
+  </div>
+  <div class="c-foot"><span>uStepper ApS · closing the loop</span><span>Firmware 2.0.0</span></div>
+</section>
+
+<!-- 2 · Why -->
+<section class="page">
+  <div class="hdr"><span class="left"><i class="mark"></i>uStepper S32 WiFi Shield</span><span>01 · Why it feels different</span></div>
+  <div class="hdr-rule"></div>
+  <div class="wrap">
+    <div class="kicker">Control that speaks your language</div>
+    <h1>Stop thinking in registers.<br><span class="red">Start describing the motion.</span></h1>
+    <p class="lead">Hold position, Spring to position, Turn continuously, Apply force. The interface chooses the matching S32 open, closed and compliant TORQUE loops, while an expert can still reach every limit and gain.</p>
+    <div class="cols-60-40" style="margin-top:7mm">
+      <div>
+        <div class="shot"><div class="shot-crop" style="height:92mm"><img src="assets/img/ui-control.png" alt="New control page in the uStepper browser interface"></div></div>
+        <div class="caption">Real interface screenshot · live target, actual shaft position, state, spring feel and telemetry on one page.</div>
+      </div>
+      <div>
+        <div class="feature"><div class="n">01 / LIVE TARGETS</div><h3>Drag it. It follows.</h3><p>Position targets stream at 20 Hz and are interpolated on the S32. Speed and torque are hold-to-run: release the handle, hide the tab or lose the link and the motor stops. If a position stream disappears, the S32 watchdog holds the last target.</p></div>
+        <div class="feature"><div class="n">02 / COMPLIANT FEEL</div><h3>Stiffness in one tap.</h3><p>Five spring presets and a Maximum spring force slider replace raw gains for everyday use. A hand can push the shaft aside above the set force; it springs back when released. Manual Kp, Kd and Ki stay available under advanced tuning.</p></div>
+        <div class="feature"><div class="n">03 / TEACH &amp; REPLAY</div><h3>Record the path, not a script.</h3><p>Capture measured angles at 20 Hz while guiding the shaft, name the motion, download or upload it, then replay from a look-ahead buffer on the S32 at 0.5×–2× speed. Playback starts from the current position as offsets — no startup jump.</p></div>
+      </div>
+    </div>
+    <div class="kpis" style="grid-template-columns:repeat(3,1fr);margin-top:7mm">
+      <div class="kpi"><b>0x06</b><span>standard Modbus slave-busy reply when the GUI or replay owns motion — reads and stop still pass</span></div>
+      <div class="kpi"><b>20 Hz</b><span>compact block polling, live target streaming and recording, with a watchdog in the S32</span></div>
+      <div class="kpi"><b>4 + 1</b><span>four local S32 inputs plus one unique, protected hotspot per shield</span></div>
+    </div>
+    <div class="redband" style="bottom:15mm">
+      <h3>ONE BINARY. NO SECOND UPLOAD.</h3>
+      <p>The web interface, fonts, API and bridge are linked into the firmware. Flash one factory image at 0x0, or update over WiFi while settings and recordings stay in their own data partition.</p>
+    </div>
+  </div>
+  <div class="ftr"><span>uStepper S32 WiFi Shield · Product sheet</span><span class="pg">02 / 04</span></div>
+</section>
+
+<!-- 3 · Inside the shield -->
+<section class="page paper">
+  <div class="hdr"><span class="left"><i class="mark"></i>uStepper S32 WiFi Shield</span><span>02 · Inside the shield</span></div>
+  <div class="hdr-rule"></div>
+  <div class="wrap">
+    <div class="kicker">Transparent where it matters</div>
+    <h1>Your Modbus master<br>sees the S32. <span class="red">As-is.</span></h1>
+    <div class="cols-40-60" style="margin-top:6mm">
+      <div>
+        <div class="photo"><img src="assets/img/product_2.jpeg" alt="Rear of the uStepper S32 WiFi Shield, real product photograph"></div>
+        <div class="caption" style="margin-bottom:5mm">Real product photograph · ESP32-C3 module, USB-C, BOOT/RESET buttons and RS485 A/B/GND edge connector.</div>
+        <div class="panel" style="padding:4mm 4.5mm">
+          <div class="kicker">Inputs that act locally</div>
+          <p class="small" style="margin-top:2mm">Four S32 pins — D0, D1, D7 and D8 — can hold the motor, pause or start the last replay, or gate playback while a contact is closed. A Hold action is evaluated on the S32 itself, before WiFi or the shield is involved.</p>
+          <p class="small" style="margin:0;color:var(--muted)">Dry contact to GND only · internal pull-up · software function, not a safety-rated interlock.</p>
+        </div>
+      </div>
+      <div>
+        <div class="shot"><div class="shot-crop" style="height:57mm"><img src="assets/img/ui-replay.png" alt="Record and replay page"></div></div>
+        <div class="caption" style="margin-bottom:5mm">Record &amp; replay · path preview, saved-motion library and buffered playback controls.</div>
+        <table class="spec">
+          <tr><th>Interface</th><th>Specification</th></tr>
+          <tr><td>Wireless module</td><td>ESP32-C3-MINI-1-N4 · 2.4 GHz WiFi · 4 MB flash</td></tr>
+          <tr><td>USB-C</td><td>Factory flashing and recovery at flash address 0x0</td></tr>
+          <tr><td>Local motor link</td><td>uStepper S32 Serial2 (D4/D5) · 500 kbaud · Modbus RTU · slave ID 1</td></tr>
+          <tr><td>RS485 fieldbus</td><td>Modbus RTU slave on A/B/GND · 9600–115200 baud · unit ID 1–247</td></tr>
+          <tr><td>Register access</td><td>Standard S32 map 0–69, plus extended profile 2 (70–127) for live targets, trajectories and inputs</td></tr>
+          <tr><td>Arbitration</td><td>One local owner; external motion writes receive slave-busy 0x06 while GUI or replay owns motion</td></tr>
+          <tr><td>Connectivity</td><td>Unique WPA2 hotspot uStepper-XXXXXX · optional 2.4 GHz home WiFi · mDNS ustepper-xxxxxx.local</td></tr>
+          <tr><td>Storage</td><td>Settings and recordings in an internal data partition; 2 minutes / 2,400 samples per motion at 20 Hz</td></tr>
+          <tr><td>Updates</td><td>Browser OTA into one of two 1.5 MiB application slots, or USB factory image</td></tr>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="ftr"><span>uStepper S32 WiFi Shield · Product sheet</span><span class="pg">03 / 04</span></div>
+</section>
+
+<!-- 4 · Start and back cover -->
+<section class="page">
+  <div class="hdr"><span class="left"><i class="mark"></i>uStepper S32 WiFi Shield</span><span>03 · Getting started</span></div>
+  <div class="hdr-rule"></div>
+  <div class="wrap">
+    <div class="kicker">From power-up to first motion</div>
+    <h1>Four steps. No app.</h1>
+    <div class="cols-60-40" style="margin-top:6mm">
+      <div>
+        <ol class="steps">
+          <li><div><b>Stack the shield and power the S32</b><span>The shield boots its own hotspot from the S32 supply. Keep the shaft free and stationary during reset if the S32 firmware uses compliant TORQUE calibration.</span></div></li>
+          <li><div><b>Join uStepper-XXXXXX and open 192.168.4.1</b><span>The suffix is the last three bytes of the ESP32 MAC, so every shield has a distinct name. On first boot the hotspot is open and motion is disabled.</span></div></li>
+          <li><div><b>Name it, set a password, reconnect</b><span>The shield restarts WiFi with WPA2 using your 8–63 character password. Rejoin the hotspot, open 192.168.4.1 and log in. An optional 2.4 GHz home network can be added at the same time.</span></div></li>
+          <li><div><b>Choose a motion, or connect a Modbus master</b><span>Drag a target, record a path, wire a contact to D0/D1/D7/D8 — or connect the RS485 bus to A/B/GND. The default port is 9600 baud, 8N1, unit ID 1.</span></div></li>
+        </ol>
+        <div class="panel outline" style="margin-top:6mm;padding:4.5mm 5mm">
+          <div class="kicker">What the S32 needs</div>
+          <p class="small" style="margin:2mm 0 0 0">A Modbus RTU sketch on Serial2 (D4/D5), 500 kbaud, slave ID 1. Profile 2 from the updated uStepperS32 library unlocks live drag, buffered replay and inputs. Profile 1 sketches keep working with the standard controls; the interface says “Basic S32 firmware detected”.</p>
+        </div>
+      </div>
+      <div>
+        <div class="shot"><div class="shot-crop" style="height:50mm"><img src="assets/img/ui-triggers.png" alt="Triggers page with four S32 input cards"></div></div>
+        <div class="caption">Triggers · live contact state and plain-language actions for the four S32 service inputs.</div>
+        <div class="photo" style="margin-top:4mm;height:33mm"><img src="assets/img/ui-control-mobile.png" alt="Mobile control page" style="width:100%;height:auto;margin-top:-4mm"></div>
+        <div class="caption">The same interface on a phone · local network only, no cloud account.</div>
+      </div>
+    </div>
+    <div class="back-hero" style="margin-top:5mm">
+      <div>
+        <div class="kicker" style="color:#ff7775">uStepper S32 WiFi Shield</div>
+        <h2>Browser, bridge and teach mode.<br>In one image.</h2>
+        <p>Firmware 2.0.0 · software edition 2 · factory flasher and browser OTA included. The ESPHome / Home Assistant build stays a separate image so smart-home behaviour remains under your control.</p>
+      </div>
+      <img src="assets/logos/logo_white.png" alt="uStepper" style="height:9mm;align-self:flex-start;margin-top:4mm">
+    </div>
+    <div class="contact-row">
+      <div><b>Documentation</b>Software manual, register reference, test report and API notes are in the project documentation folder and the firmware repository.</div>
+      <div><b>Start here</b>Connect to uStepper-XXXXXX · open http://192.168.4.1 · choose a motion.</div>
+      <div><b>Safety</b>Hold / Stop is not a safety-rated emergency stop. Keep a hardwired stop for unattended machinery.</div>
+    </div>
+    <p class="legal" style="margin:4mm 0 0 0;max-width:175mm">Specifications describe the ESP32-C3 shield revision and firmware 2.0.0. uStepper ApS accepts no liability for damage from mounting, wiring or use outside the published ratings. Keep 3.3 V logic signals away from mains and motor supply potentials. Product names and trademarks belong to their respective owners.</p>
+  </div>
+  <div class="ftr"><span>uStepper S32 WiFi Shield · Product sheet</span><span class="pg">04 / 04</span></div>
+</section>
+</body>
+</html>

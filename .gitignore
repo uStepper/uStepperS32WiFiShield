@@ -1,0 +1,13 @@
+# Build output
+.build/
+dist/firmware/*.bin
+dist/*.exe
+*.pyc
+__pycache__/
+node_modules/
+.pytest_cache/
+tools/flasher/build/
+tools/flasher/dist/
+*.spec.bak
+.DS_Store
+Thumbs.db

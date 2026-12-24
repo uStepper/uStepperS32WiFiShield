@@ -1,0 +1,7 @@
+{
+  "name": "ustepper-wifi-ui-tests",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {"test": "node test-ui.mjs"},
+  "dependencies": {"playwright-core": "^1.66.1"}
+}
