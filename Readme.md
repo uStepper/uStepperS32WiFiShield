@@ -21,9 +21,7 @@ dark mode.
 
 | I want to. | Read |
 |---|---|
-| Install the firmware and make the first move | [Getting started](https://ustepper.com/docs/usteppers32wifi/html/getting-started/index.html) &middot; [First motion](https://ustepper.com/docs/usteppers32wifi/html/getting-started/first-motion.html) |
-| Flash over USB or recover a shield | [Flash firmware](https://ustepper.com/docs/usteppers32wifi/html/getting-started/flashing.html) |
-| Rebuild the firmware and web UI | [Build from source](https://ustepper.com/docs/usteppers32wifi/html/getting-started/build.html) |
+| Flash the shield and make the first move | [Flashing](https://ustepper.com/docs/usteppers32wifi/html/getting-started/flashing.html) &middot; [Getting started](https://ustepper.com/docs/usteppers32wifi/html/getting-started/index.html) &middot; [First motion](https://ustepper.com/docs/usteppers32wifi/html/getting-started/first-motion.html) |
 | Understand the four motion cards and Stop/Hold | [Control modes](https://ustepper.com/docs/usteppers32wifi/html/concepts/control-modes.html) &middot; [Safety & limits](https://ustepper.com/docs/usteppers32wifi/html/concepts/safety.html) |
 | Record a path and replay it | [Teach & replay](https://ustepper.com/docs/usteppers32wifi/html/concepts/recording-and-replay.html) &middot; [Record & replay guide](https://ustepper.com/docs/usteppers32wifi/html/guides/record-and-replay.html) |
 | Wire a switch to D0/D1/D7/D8 | [Inputs & triggers](https://ustepper.com/docs/usteppers32wifi/html/concepts/inputs.html) &middot; [Configure inputs](https://ustepper.com/docs/usteppers32wifi/html/guides/configure-inputs.html) |
@@ -34,46 +32,49 @@ dark mode.
 | Fix a problem | [Troubleshooting](https://ustepper.com/docs/usteppers32wifi/html/troubleshooting.html) &middot; [Test report](https://ustepper.com/docs/usteppers32wifi/html/reference/testing.html) |
 | See what changed in 2.0.0 | [Release notes](https://ustepper.com/docs/usteppers32wifi/html/releases.html) |
 
-The manual is a static website built from MkDocs sources in the product folder
-(`wifi32c3/manual`, built to `wifi32c3/site`). The product folder also holds the
-web UI source (`webdata`), product sheets, screenshots and generated documents;
-they are deliberately not part of this repository.
-
 ## Quick start
 
-1. Put the shield on the uStepper S32 and power the S32. The S32 must run a
-   Modbus RTU sketch on Serial2 (D4/D5) at **500 kbaud**, slave ID 1 - for
-   example `uStepperS32code/examples/03_Applications/ModbusSlaveCompliantPosition`.
-2. On first boot join the open hotspot `uStepper-XXXXXX` (the suffix is the
-   last three bytes of the ESP32 MAC) and open <http://192.168.4.1>.
-3. Name the device and choose a password (8-63 characters). The hotspot
-   restarts with WPA2 using that password; rejoin it and log in.
-4. Choose **Hold position**, **Spring to position**, **Turn continuously** or
-   **Apply force**. The supplied S32 sketch boots de-energised in freewheel; no
-   torque is applied until Spring or Force is selected. Start with the default
-   Gentle stiffness and 20% spring force.
+1. **Flash the shield** (new shield, or to reset it to factory defaults).
+   Download `dist/uStepperWiFiFlasher.exe`, connect the shield over USB-C,
+   choose its COM port and press **Flash firmware**. The flasher is a Windows
+   executable; no Python or other tools need to be installed.
+2. **Run a Modbus RTU sketch on the S32.** Put the shield on the uStepper S32
+   and power the S32. The S32 must run a Modbus RTU sketch on Serial2 (D4/D5)
+   at **500 kbaud**, slave ID 1 - for example
+   `uStepperS32code/examples/03_Applications/ModbusSlaveCompliantPosition`.
+3. **Connect to the shield.** On first boot join the open hotspot
+   `uStepper-XXXXXX` (the suffix is the last three bytes of the ESP32 MAC) and
+   open <http://192.168.4.1>.
+4. **Name it and choose a password** (8-63 characters). The hotspot restarts
+   with WPA2 using that password; rejoin it and log in.
+5. **Make a move.** Choose **Hold position**, **Spring to position**, **Turn
+   continuously** or **Apply force**. The supplied S32 sketch boots de-energised
+   in freewheel; no torque is applied until Spring or Force is selected. Start
+   with the default Gentle stiffness and 20% spring force.
 
-The hotspot and mDNS name (`ustepper-xxxxxx.local`) are unique per shield. An
-optional 2.4 GHz home network can be added under Settings; the local hotspot
-stays available.
+An optional 2.4 GHz home network can be added under Settings; the local hotspot
+and the unique mDNS name (`ustepper-xxxxxx.local`) stay available.
 
-## Deliverables
+## Prebuilt release files
 
-| Path | What it is |
+Everything needed to flash a shield is in `dist/`:
+
+| File | What it is |
 |---|---|
-| `dist/firmware/uStepperWiFi-2.0.0-factory.bin` | Complete 4 MB factory image, flash at `0x0` (build artifact, not checked in) |
-| `dist/firmware/uStepperWiFi-2.0.0-ota.bin` | Application image for browser OTA (build artifact, not checked in) |
-| `dist/firmware/manifest.json` | Version, sizes and SHA-256 of the release images |
-| `tools/flasher/uStepperWiFiFlasher.py` | Factory flasher (GUI and CLI) |
-| `firmware/ustepper_wifi/` | Unified ESP32-C3 firmware and embedded web UI header |
-| `firmware/rs485_test_master/` | Second-shield RS485 master used by the bench tests |
-| `examples/ESPHome/ustepper.yaml` | Separate ESPHome / Home Assistant build |
-| `examples/WiFiGUI/`, `examples/uartbridge/` | Legacy 1.x examples kept for reference |
+| `dist/uStepperWiFiFlasher.exe` | Windows GUI/CLI factory flasher. Bundles the factory image and esptool. |
+| `dist/firmware/uStepperWiFi-2.0.0-factory.bin` | Complete 4 MB factory image for flashing at `0x0` (also usable with Espressif Flash Download Tool). |
+| `dist/firmware/uStepperWiFi-2.0.0-ota.bin` | Application image for the browser OTA update (Settings -> Update over WiFi). |
+| `dist/firmware/manifest.json` | Version, sizes and SHA-256 checksums of the release images. |
 
-The binaries are built locally with `tools/build_firmware.py`; the flasher
-executable is built with `tools/flasher/build.ps1`. Copies of the release
-artifacts live in the product folder under `wifi32c3/firmware/2.0.0` and
-`wifi32c3/flasher/2.0.0`.
+Command-line use of the flasher:
+
+```powershell
+dist\uStepperWiFiFlasher.exe --port COM28 --yes
+```
+
+If the port does not answer: hold **BOOT**, press and release **RESET**, release
+**BOOT**, then retry. Factory flashing replaces settings and saved motions; a
+browser OTA update keeps them.
 
 ## Firmware behaviour in brief
 
@@ -102,52 +103,13 @@ artifacts live in the product folder under `wifi32c3/firmware/2.0.0` and
 ## Repository layout
 
 ```text
-firmware/ustepper_wifi/       unified ESP32-C3 firmware (embedded web UI header in src/)
-firmware/rs485_test_master/   second-shield RS485 master used by the bench tests
-tools/build_firmware.py       embed UI + compile + factory/OTA artifacts
-tools/embed_web.py            web asset compressor (gzip into a C++ header)
-tools/flasher/                product-specific factory flasher
-tools/bench/                  bench scripts and network wrapper
-tools/ui-tests/               mock server + Playwright UI tests
-examples/                     legacy examples and ESPHome configuration
-dist/firmware/manifest.json   release image metadata
+dist/                          prebuilt flasher, factory/OTA firmware and manifest
+firmware/ustepper_wifi/        unified ESP32-C3 firmware source (embedded web UI header in src/)
+examples/ESPHome/ustepper.yaml separate ESPHome / Home Assistant build
+examples/WiFiGUI/              legacy 1.x WiFi GUI example
+examples/uartbridge/           legacy 1.x UART bridge example
 ```
 
-## Build
-
-Requirements: `arduino-cli` with `esp32:esp32` 3.2.0 or compatible, ArduinoJson
-7, WebSockets 2.6+, Python 3.
-
-```powershell
-python tools/build_firmware.py
-```
-
-The build embeds the web UI source from `wifi32c3/webdata` (or the `--web`
-path) into `firmware/ustepper_wifi/src/generated_web.h`, compiles for `esp32c3`
-with custom OTA partitions, and writes the factory/OTA images and manifest to
-`dist/firmware`. There is no filesystem image.
-
-S32 library with the extended block: `D:\Onedrive\Dokumenter\GitHub\uStepperS32code`
-on branch `feature/compliancesupport`. Compile a Modbus sketch against that
-folder (for example with
-`arduino-cli compile --library <path-to-uStepperS32code>`).
-
-## Test
-
-```powershell
-# Host-side UI tests with a realistic mock (no network switch, no hardware)
-cd tools/ui-tests
-npm install
-node test-ui.mjs
-
-# S32 profile/stream/trajectory/inputs over USB Modbus (COM4, free motor)
-python tools/bench/test_s32_profile.py --port COM4
-
-# Device tests: wrapper joins the shield hotspot, runs the child, restores home WiFi
-python tools/bench/with_device_net.py --ssid uStepper-F64DF4 --password <password> -- python tools/bench/test_device_web.py
-python tools/bench/with_device_net.py --ssid uStepper-F64DF4 --password <password> -- python tools/bench/test_rs485.py
-python tools/bench/with_device_net.py --ssid uStepper-F64DF4 --password <password> -- node tools/ui-tests/device-smoke.mjs
-```
-
-See the [Test report](https://ustepper.com/docs/usteppers32wifi/html/reference/testing.html)
-for what passed, what could not be completed on the bench, and the raw results.
+The web UI source, manual sources and test/build work files are maintained
+outside this repository; the build and bench tools are not required for normal
+use of the shield.

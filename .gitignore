@@ -1,7 +1,5 @@
 # Build output
 .build/
-dist/firmware/*.bin
-dist/*.exe
 *.pyc
 __pycache__/
 node_modules/
