@@ -22,7 +22,8 @@ dark mode.
 | I want to. | Read |
 |---|---|
 | Flash the shield and make the first move | [Flashing](https://ustepper.com/docs/usteppers32wifi/html/getting-started/flashing.html) &middot; [Getting started](https://ustepper.com/docs/usteppers32wifi/html/getting-started/index.html) &middot; [First motion](https://ustepper.com/docs/usteppers32wifi/html/getting-started/first-motion.html) |
-| Use the shield with Home Assistant / ESPHome | [ESPHome / Home Assistant](https://ustepper.com/docs/usteppers32wifi/html/getting-started/esphome.html) |
+| Use the shield with Home Assistant (single firmware) | [Home Assistant integration](https://ustepper.com/docs/usteppers32wifi/html/getting-started/ha-integration.html) |
+| Use the separate ESPHome / Home Assistant build | [ESPHome / Home Assistant](https://ustepper.com/docs/usteppers32wifi/html/getting-started/esphome.html) |
 | Understand the four motion cards and Stop/Hold | [Control modes](https://ustepper.com/docs/usteppers32wifi/html/concepts/control-modes.html) &middot; [Safety & limits](https://ustepper.com/docs/usteppers32wifi/html/concepts/safety.html) |
 | Record a path and replay it | [Teach & replay](https://ustepper.com/docs/usteppers32wifi/html/concepts/recording-and-replay.html) &middot; [Record & replay guide](https://ustepper.com/docs/usteppers32wifi/html/guides/record-and-replay.html) |
 | Wire a switch to D0/D1/D7/D8 | [Inputs & triggers](https://ustepper.com/docs/usteppers32wifi/html/concepts/inputs.html) &middot; [Configure inputs](https://ustepper.com/docs/usteppers32wifi/html/guides/configure-inputs.html) |
@@ -79,11 +80,15 @@ If the port does not answer: hold **BOOT**, press and release **RESET**, release
 **BOOT**, then retry. Factory flashing replaces settings and saved motions; a
 browser OTA update keeps them.
 
-The Home Assistant / ESPHome build is separate from the unified browser +
-RS485 firmware. It is provided as `ustepper.yaml` and
-`uStepperWiFi-2.0.0-esphome.bin`; see the
+Home Assistant can use the **same unified firmware** through the separate
+custom integration [uStepper/ha-usteppers32wifi](https://github.com/uStepper/ha-usteppers32wifi)
+(join the shield to your home WiFi and add the integration by host and admin
+password). The ESPHome build remains available separately as `ustepper.yaml`
+and `uStepperWiFi-2.0.0-esphome.bin`; see the
+[Home Assistant integration page](https://ustepper.com/docs/usteppers32wifi/html/getting-started/ha-integration.html)
+and the
 [ESPHome / Home Assistant page](https://ustepper.com/docs/usteppers32wifi/html/getting-started/esphome.html)
-for flashing and controls.
+for details.
 
 ## Firmware behaviour in brief
 
