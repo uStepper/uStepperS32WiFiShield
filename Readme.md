@@ -22,6 +22,7 @@ dark mode.
 | I want to. | Read |
 |---|---|
 | Flash the shield and make the first move | [Flashing](https://ustepper.com/docs/usteppers32wifi/html/getting-started/flashing.html) &middot; [Getting started](https://ustepper.com/docs/usteppers32wifi/html/getting-started/index.html) &middot; [First motion](https://ustepper.com/docs/usteppers32wifi/html/getting-started/first-motion.html) |
+| Use the shield with Home Assistant / ESPHome | [ESPHome / Home Assistant](https://ustepper.com/docs/usteppers32wifi/html/getting-started/esphome.html) |
 | Understand the four motion cards and Stop/Hold | [Control modes](https://ustepper.com/docs/usteppers32wifi/html/concepts/control-modes.html) &middot; [Safety & limits](https://ustepper.com/docs/usteppers32wifi/html/concepts/safety.html) |
 | Record a path and replay it | [Teach & replay](https://ustepper.com/docs/usteppers32wifi/html/concepts/recording-and-replay.html) &middot; [Record & replay guide](https://ustepper.com/docs/usteppers32wifi/html/guides/record-and-replay.html) |
 | Wire a switch to D0/D1/D7/D8 | [Inputs & triggers](https://ustepper.com/docs/usteppers32wifi/html/concepts/inputs.html) &middot; [Configure inputs](https://ustepper.com/docs/usteppers32wifi/html/guides/configure-inputs.html) |
@@ -64,6 +65,8 @@ Everything needed to flash a shield is in `dist/`:
 | `dist/uStepperWiFiFlasher.exe` | Windows GUI/CLI factory flasher. Bundles the factory image and esptool. |
 | `dist/firmware/uStepperWiFi-2.0.0-factory.bin` | Complete 4 MB factory image for flashing at `0x0` (also usable with Espressif Flash Download Tool). |
 | `dist/firmware/uStepperWiFi-2.0.0-ota.bin` | Application image for the browser OTA update (Settings -> Update over WiFi). |
+| `dist/firmware/uStepperWiFi-2.0.0-esphome.bin` | Prebuilt separate ESPHome / Home Assistant image (flash at `0x0`; do not mix with the unified firmware). |
+| `dist/firmware/ustepper.yaml` | ESPHome configuration for Home Assistant (also in `examples/ESPHome/ustepper.yaml`). |
 | `dist/firmware/manifest.json` | Version, sizes and SHA-256 checksums of the release images. |
 
 Command-line use of the flasher:
@@ -75,6 +78,12 @@ dist\uStepperWiFiFlasher.exe --port COM28 --yes
 If the port does not answer: hold **BOOT**, press and release **RESET**, release
 **BOOT**, then retry. Factory flashing replaces settings and saved motions; a
 browser OTA update keeps them.
+
+The Home Assistant / ESPHome build is separate from the unified browser +
+RS485 firmware. It is provided as `ustepper.yaml` and
+`uStepperWiFi-2.0.0-esphome.bin`; see the
+[ESPHome / Home Assistant page](https://ustepper.com/docs/usteppers32wifi/html/getting-started/esphome.html)
+for flashing and controls.
 
 ## Firmware behaviour in brief
 
@@ -105,7 +114,7 @@ browser OTA update keeps them.
 ```text
 dist/                          prebuilt flasher, factory/OTA firmware and manifest
 firmware/ustepper_wifi/        unified ESP32-C3 firmware source (embedded web UI header in src/)
-examples/ESPHome/ustepper.yaml separate ESPHome / Home Assistant build
+examples/ESPHome/             separate ESPHome / Home Assistant config and prebuilt image
 examples/WiFiGUI/              legacy 1.x WiFi GUI example
 examples/uartbridge/           legacy 1.x UART bridge example
 ```
