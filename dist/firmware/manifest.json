@@ -1,0 +1,20 @@
+{
+  "product": "uStepper S32 WiFi Shield",
+  "version": "2.0.0",
+  "build": {
+    "platform": "esp32:esp32:esp32c3",
+    "fqbn": "esp32:esp32:esp32c3:CDCOnBoot=cdc,FlashSize=4M,PartitionScheme=custom,FlashMode=dio,FlashFreq=80,UploadSpeed=921600",
+    "partition_table": "firmware/ustepper_wifi/partitions.csv"
+  },
+  "factory": {
+    "file": "uStepperWiFi-2.0.0-factory.bin",
+    "offset": "0x0",
+    "size": 4194304,
+    "sha256": "418af66302bc2908cdfb64ff0e696a6771c2fe2fb5b7a811874156c149a9e673"
+  },
+  "ota": {
+    "file": "uStepperWiFi-2.0.0-ota.bin",
+    "size": 1499952,
+    "sha256": "f2b2629e295739b4a8c7832c2603364a6e8f8e60b746f2350c45f7d2bcb0b2fe"
+  }
+}
