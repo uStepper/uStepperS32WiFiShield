@@ -1,0 +1,15 @@
+# Build output
+.build/
+*.pyc
+__pycache__/
+node_modules/
+.pytest_cache/
+flasher/build/
+flasher/dist/
+*.spec.bak
+.DS_Store
+Thumbs.db
+
+# Generated / non-git assets (kept in the product folder on OneDrive)
+docs/
+doc/

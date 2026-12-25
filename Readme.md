@@ -1,108 +1,146 @@
 # uStepper S32 WiFi Shield
 
-This repository contains the software for the uStepper S32 WiFi Shield:
+The uStepper S32 WiFi Shield (ESP32-C3) adds a local browser interface and a
+transparent RS485 Modbus RTU gateway to the uStepper S32 in one embedded
+firmware (version 2.0.0). The browser UI, teach/replay engine, local S32
+inputs, RS485 bridge, factory flasher and S32 extended register profile are
+covered by the manual.
 
-- **WiFi GUI** - browser interface for manual control, recording and replay of motions.
-- **UART bridge** - bridges the uStepper S32 Modbus RTU interface to the shield's RS-485 interface.
-- **ESPHome** - exposes the uStepper S32 Modbus interface to Home Assistant and compatible systems.
+**[uStepper S32 WiFi Shield Manual](https://ustepper.com/docs/usteppers32wifi/html/index.html)** &middot;
+[Getting started](https://ustepper.com/docs/usteppers32wifi/html/getting-started/index.html) &middot;
+[First motion](https://ustepper.com/docs/usteppers32wifi/html/getting-started/first-motion.html) &middot;
+[Modbus register map](https://ustepper.com/docs/usteppers32wifi/html/reference/register-map.html) &middot;
+[Web API](https://ustepper.com/docs/usteppers32wifi/html/reference/web-api.html)
 
-## Flashing pre-built binaries
+## Documentation
 
-The compiled applications can be flashed with the
-[Espressif Flash Download Tool](https://docs.espressif.com/projects/esp-test-tools/en/latest/esp32/production_stage/tools/flash_download_tool.html).
+The [uStepper S32 WiFi Shield Manual](https://ustepper.com/docs/usteppers32wifi/html/index.html)
+is the single home for concepts, how-to guides, the web API, the Modbus
+register map and recording format. It has full-text search and a dark mode.
 
-1. Connect the WiFi Shield over USB-C.
-2. Select **ESP32-C3** and choose the matching binary:
+| I want to. | Read |
+|---|---|
+| Flash the shield and make the first move | [Flashing](https://ustepper.com/docs/usteppers32wifi/html/getting-started/flashing.html) &middot; [Getting started](https://ustepper.com/docs/usteppers32wifi/html/getting-started/index.html) &middot; [First motion](https://ustepper.com/docs/usteppers32wifi/html/getting-started/first-motion.html) |
+| Use the shield with Home Assistant (single firmware) | [Home Assistant integration](https://ustepper.com/docs/usteppers32wifi/html/getting-started/ha-integration.html) |
+| Understand loop, motion and brake modes and homing | [Control modes](https://ustepper.com/docs/usteppers32wifi/html/concepts/control-modes.html) &middot; [Safety & limits](https://ustepper.com/docs/usteppers32wifi/html/concepts/safety.html) |
+| Record a path and replay it | [Teach & replay](https://ustepper.com/docs/usteppers32wifi/html/concepts/recording-and-replay.html) &middot; [Record & replay guide](https://ustepper.com/docs/usteppers32wifi/html/guides/record-and-replay.html) |
+| Wire a switch to D0/D1/D7/D8 | [Inputs & triggers](https://ustepper.com/docs/usteppers32wifi/html/concepts/inputs.html) &middot; [Configure inputs](https://ustepper.com/docs/usteppers32wifi/html/guides/configure-inputs.html) |
+| Connect a Modbus master over RS485 | [RS485 gateway](https://ustepper.com/docs/usteppers32wifi/html/concepts/rs485-gateway.html) &middot; [Modbus over RS485](https://ustepper.com/docs/usteppers32wifi/html/guides/rs485.html) &middot; [Register map](https://ustepper.com/docs/usteppers32wifi/html/reference/register-map.html) |
+| Use the REST/WebSocket API | [Web API & WebSocket](https://ustepper.com/docs/usteppers32wifi/html/reference/web-api.html) |
+| Tune limits and gains | [Tuning & diagnostics](https://ustepper.com/docs/usteppers32wifi/html/guides/tuning.html) &middot; [Settings & defaults](https://ustepper.com/docs/usteppers32wifi/html/reference/defaults.html) |
+| Update the shield over WiFi | [Update over WiFi](https://ustepper.com/docs/usteppers32wifi/html/guides/ota.html) |
+| Fix a problem | [Troubleshooting](https://ustepper.com/docs/usteppers32wifi/html/troubleshooting.html) |
+| See what changed in 2.0.0 | [Release notes](https://ustepper.com/docs/usteppers32wifi/html/releases.html) |
 
-   | Application | Binary |
-   |---|---|
-   | WiFi GUI | `examples/WiFiGUI/uStepperWiFi/uStepperWiFi_combined.bin` |
-   | UART bridge | `examples/uartbridge/uartbridge.bin` |
-   | ESPHome (original entity set) | `examples/ESPHome/esphome.bin` |
+## Quick start
 
-3. Select the shield's COM port and set the flash address to **0x0000**.
-4. Start the flash and wait for completion.
+1. **Flash the shield** (new shield, or to reset it to factory defaults).
+   Download `dist/uStepperWiFiFlasher.exe`, connect the shield over USB-C,
+   choose its COM port and press **Flash firmware**. The flasher is a Windows
+   executable; no Python or other tools need to be installed.
+2. **Run a Modbus RTU sketch on the S32.** Put the shield on the uStepper S32
+   and power the S32. The S32 must run a Modbus RTU sketch on Serial2 (D4/D5)
+   at **500 kbaud**, slave ID 1 - for example
+   `uStepperS32code/examples/03_Applications/ModbusSlaveCompliantPosition`.
+3. **Connect to the shield.** On first boot join the open hotspot
+   `uStepper-XXXXXX` (the suffix is the last three bytes of the ESP32 MAC) and
+   open <http://192.168.4.1>.
+4. **Name it and choose a password** (8-63 characters). The hotspot restarts
+   with WPA2 using that password; rejoin it and log in.
+5. **Make a move.** Choose **Loop mode**, **Motion mode** and **Brake mode**.
+   The options match the S32 register map and Home Assistant integration:
+   Open loop, Closed loop, Compliant, Direct torque; Absolute Angle, Speed,
+   Relative Angle; Freewheel, Cool brake, Hard brake, Compliant stop. The
+   supplied S32 sketch boots de-energised in Freewheel. Select Compliant or
+   Direct torque to energise the torque controller, starting with the default
+   Gentle stiffness and 20% spring force.
 
-If the COM port is not detected, hold **boot**, press and release **reset**,
-then release **boot** to enter programming mode.
+An optional 2.4 GHz home network can be added under Settings; the local hotspot
+and the unique mDNS name (`ustepper-xxxxxx.local`) stay available.
 
-## Building from source
+## Prebuilt release files
 
-- **WiFi GUI / UART bridge:** Arduino IDE with ESP32-C3 board support and the
-  required libraries installed.
-- **ESPHome:** compile `examples/ESPHome/ustepper.yaml` in ESPHome.
+Everything needed to flash a shield is in `dist/`:
 
-## WiFi GUI
+| File | What it is |
+|---|---|
+| `dist/uStepperWiFiFlasher.exe` | Windows GUI/CLI factory flasher. Bundles the factory image and esptool. |
+| `dist/firmware/uStepperWiFi-2.0.0-factory.bin` | Complete 4 MB factory image for flashing at `0x0` (also usable with Espressif Flash Download Tool). |
+| `dist/firmware/uStepperWiFi-2.0.0-ota.bin` | Application image for the browser OTA update (Settings -> Update over WiFi). |
+| `dist/firmware/manifest.json` | Version, sizes and SHA-256 checksums of the release images. |
 
-The shield hosts the GUI and creates its own access point. Connect to the
-shield's WiFi access point and open `http://192.168.4.1` in a browser.
+Command-line use of the flasher:
 
-![uStepper S32 WiFi GUI](doc/wifigui.png)
-
-## Modbus RTU connection
-
-- Maximum cable length: 200 m
-- Characteristic impedance: 100-130 Ohm
-- Shunt capacitance: < 100 pF/m
-- All nodes must share a common ground.
-- Fit 120 Ohm termination resistors between the two RS-485 signal wires at
-  both bus ends.
-
-![Modbus RTU wiring example](doc/modbusRTUwiring.png)
-
-Full register documentation:
-[Modbus documentation](https://github.com/uStepper/uStepperS32/blob/master/docs/ModbusUtilitiesDocumentation.md).
-
-The UART bridge example uses **9600 baud**; the ESPHome configuration uses
-**500000 baud**. The S32 sketch baud rate must match the interface you use:
-
-```cpp
-stepper.modbus.modbusEnable(&stepper, 1, 500000); // ESPHome / 500 kbaud master
+```powershell
+dist\uStepperWiFiFlasher.exe --port COM28 --yes
 ```
 
-Examples on the S32:
+If the port does not answer: hold **BOOT**, press and release **RESET**, release
+**BOOT**, then retry. Factory flashing replaces settings and saved motions; a
+browser OTA update keeps them.
 
-- `uStepperS32code/examples/03_Applications/ModbusSlave` - open/closed loop
-  control (128 microsteps so the 100 rev/s^2 default fits TMC AMAX).
-- `uStepperS32code/examples/03_Applications/ModbusSlaveCompliantPosition` -
-  compliant position/torque control; keep the shaft free and stationary at
-  reset for electrical-angle calibration.
+Home Assistant uses the **same unified firmware** through the custom
+integration [uStepper/ha-usteppers32wifi](https://github.com/uStepper/ha-usteppers32wifi)
+(join the shield to your home WiFi and add the integration by host and admin
+password). See the
+[Home Assistant integration page](https://ustepper.com/docs/usteppers32wifi/html/getting-started/ha-integration.html)
+for details.
 
-## ESPHome / Home Assistant
+The legacy `examples/` folder and ESPHome build are not part of this feature
+branch; they remain available in git history on `main`.
 
-The example configuration `examples/ESPHome/ustepper.yaml` exposes the standard
-Modbus controls and the compliant-position profile.
+## Firmware behaviour in brief
 
-![ESPHome interface](doc/esphome.png)
+- **Control:** consistent Loop mode (Open loop, Closed loop, Compliant, Direct
+  torque), Motion mode (Absolute Angle, Speed, Relative Angle) and Brake mode
+  (Freewheel, Cool brake, Hard brake, Compliant stop). The spring-return speed
+  lever scales linearly from reverse to forward and stops on release. Angle
+  targets and relative moves use separate controls. Hard brake uses the Run
+  current. Stop applies the selected brake mode. StallGuard homing uses the
+  direction, velocity, threshold and timeout settings and restores the previous
+  loop mode afterwards.
+- **Record & replay:** up to 2 minutes / 2,400 samples at 20 Hz, stored as named
+  JSON motions in LittleFS. Replay is buffered on the S32 (128-sample FIFO,
+  2-second prefill), starts from the current position as offsets, supports
+  0.5x-2x, pause/resume and repeat.
+- **Triggers:** four S32 pins D0, D1, D7, D8 with active-low contact-to-GND
+  wiring, debounce and actions: local hold, pause/resume replay, start/stop
+  replay, or run-only-while-closed gate.
+- **RS485 bridge:** Modbus RTU slave, unit ID 1-247, 9600-115200 baud, function
+  codes 03/06/16, registers 0-127. External motion writes return exception
+  `0x06` while the GUI stream, replay, homing or an active manual command owns
+  motion. Reads, Stop and homing abort pass. Local S32 link is 500 kbaud.
+  An accepted RS485 motion write takes a 1.5 s lease (kept while the shaft
+  moves); GUI and Home Assistant manual commands wait for it. Stop always wins
+  from any source and releases browser live control. The GUI, Home Assistant
+  and RS485 master are last-writer-wins within these ownership rules; no source
+  reserves the motor permanently.
+- **Telemetry and handover:** **Moving** follows real shaft displacement,
+  significant filtered velocity, active motion or a clearly non-zero compliant
+  target error with dwell, ignoring tiny compliant-hold corrections; **Velocity**
+  uses a low-pass filter and hysteresis zero band. The GUI or Home Assistant
+  status therefore stays on Compliant at 0 RPM while holding. A mode/target/Stop
+  command from Home Assistant stops a running browser stream and tells the
+  browser to release its hold; losing the WebSocket or hiding the tab also stops
+  a stream.
+- **Storage and update:** embedded web UI (gzip, ~200 KB), settings and
+  recordings in a separate `spiffs` data partition, two 1.5 MiB OTA application
+  slots.
+- **Security:** open hotspot only before setup with motor commands refused;
+  WPA2/admin password afterwards; per-boot session token for REST/WebSocket;
+  setup and login endpoints rate-limit wrong passwords by a short delay.
 
-To use it, run a Modbus slave sketch on the S32 (500000 baud), compile the YAML
-in ESPHome and flash the WiFi Shield.
+## Repository layout
 
-Main controls:
+```text
+dist/                           prebuilt flasher, factory/OTA firmware and manifest
+firmware/ustepper_wifi/         unified ESP32-C3 firmware source
+firmware/ustepper_wifi/web/     embedded web UI source and assets
+firmware/ustepper_wifi/tools/   firmware and web-asset build scripts
+flasher/                        Windows factory flasher source and build script
+```
 
-- **Set loop mode:** Open loop, Closed loop, Compliant, Direct torque. All four
-  switch at runtime with `ModbusSlaveCompliantPosition`; the standard
-  `ModbusSlave` sketch supports Open/Closed loop only.
-- **Set mode:** Speed, Absolute Angle, Relative Angle. In Compliant loop mode
-  Speed uses the compliant velocity loop; Direct torque ignores Set mode.
-- **Set brake mode:** Freewheel, Cool brake, Hard brake, Compliant stop. In
-  TORQUE mode Freewheel releases the outputs; Compliant stop holds the current
-  position within the compliance/global torque limit.
-- **Compliant Stop**, **Zero Position** and **Clear Torque Fault** are one-shot
-  commands (the switch resets after being applied).
-- **Torque Outputs** is a persistent enable/freewheel switch.
-- Manual gains (Kp/Kd/Ki) and legacy Move Steps are hidden from the UI but
-  remain available in the Modbus register map.
-- Default max velocity is 500 RPM and max acceleration is 100 rev/s^2. The
-  effective acceleration limit depends on the sketch's microstepping setting
-  (see the library README). `ModbusSlave` uses 128 microsteps so 100 rev/s^2 is
-  achievable; TORQUE control is independent of microstepping.
-
-The YAML uses 250 ms polling, `turnaround_time: 20ms` and `send_wait_time:
-500ms` for responsive updates. WiFi power save is disabled for link stability.
-If you change the baud rate in the YAML, change the `modbusEnable(..., baud)`
-call in the S32 sketch to match.
-
-## Schematic
-
-![uStepper S32 WiFi Shield schematic](doc/schematic.png)
+The firmware can be rebuilt from source with
+`python firmware\ustepper_wifi\tools\build_firmware.py` (see
+`firmware/ustepper_wifi/README.md`); the flasher build is described in
+`flasher/README.md`. Manual sources are maintained outside this repository.
