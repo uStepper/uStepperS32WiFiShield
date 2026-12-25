@@ -115,11 +115,14 @@ branch; they remain available in git history on `main`.
   from any source and releases browser live control. The GUI, Home Assistant
   and RS485 master are last-writer-wins within these ownership rules; no source
   reserves the motor permanently.
-- **Telemetry and handover:** **Moving** is debounced with the motion owner and
-  **Velocity** is filtered/deadbanded so compliant-hold noise does not flicker
-  the GUI or Home Assistant status. A mode/target/Stop command from Home
-  Assistant stops a running browser stream and tells the browser to release its
-  hold; losing the WebSocket or hiding the tab also stops a stream.
+- **Telemetry and handover:** **Moving** follows real shaft displacement,
+  significant filtered velocity, active motion or a clearly non-zero compliant
+  target error with dwell, ignoring tiny compliant-hold corrections; **Velocity**
+  uses a low-pass filter and hysteresis zero band. The GUI or Home Assistant
+  status therefore stays on Compliant at 0 RPM while holding. A mode/target/Stop
+  command from Home Assistant stops a running browser stream and tells the
+  browser to release its hold; losing the WebSocket or hiding the tab also stops
+  a stream.
 - **Storage and update:** embedded web UI (gzip, ~200 KB), settings and
   recordings in a separate `spiffs` data partition, two 1.5 MiB OTA application
   slots.

@@ -284,6 +284,7 @@ class Client {
   uint8_t profileProbeFailures_ = 0;
 
   bool filterInit_ = false;
+  bool velocityZero_ = true;
   uint32_t lastFilterMs_ = 0;
   uint16_t lastFilterLoopMode_ = 0xFFFF;
   float velocityFilter_ = 0.0f;

@@ -201,35 +201,52 @@ void Client::poll(uint32_t now) {
     pollSlow();
   }
 
-  // Compliant hold and its 4 Hz torque telemetry carry a small amount of
-  // position/velocity noise. Keep the reported velocity responsive during
-  // real moves, but smooth it and snap the zero band so stationary holds do
-  // not flicker between zero and a few RPM.
+  // Compliant hold and its 4 Hz torque telemetry carry position/velocity
+  // dither. Keep the reported velocity responsive during real moves, but use
+  // a hysteresis zero band and low-pass filter so a holding shaft reads 0 RPM.
   const float raw = state.velocityRaw();
   if (!state.linkOk) {
     filterInit_ = false;
+    velocityZero_ = true;
     velocityFilter_ = 0.0f;
     state.filteredVelocityRpm = 0.0f;
     return;
   }
+  const bool torqueMode = state.inTorqueMode();
+  const float enterBand = torqueMode ? 2.0f : 0.75f;
+  const float exitBand = torqueMode ? 1.0f : 0.35f;
   if (!filterInit_ || state.loopMode != lastFilterLoopMode_) {
     filterInit_ = true;
     lastFilterLoopMode_ = state.loopMode;
     lastFilterMs_ = now;
-    velocityFilter_ = raw;
+    velocityZero_ = fabsf(raw) < enterBand;
+    velocityFilter_ = velocityZero_ ? 0.0f : raw;
+  } else if (velocityZero_) {
+    if (fabsf(raw) >= enterBand) {
+      velocityZero_ = false;
+      velocityFilter_ = raw;
+      lastFilterMs_ = now;
+    } else {
+      velocityFilter_ = 0.0f;
+    }
   } else {
     const uint32_t dt = now - lastFilterMs_;
     if (dt >= 10) {
       lastFilterMs_ = now;
-      // Exponential low-pass with a ~120 ms time constant, scaled by dt.
+      // Exponential low-pass with a ~150 ms time constant, scaled by dt.
       const float dtf = (float)dt;
-      const float alpha = dtf / (120.0f + dtf);
+      const float alpha = dtf / (150.0f + dtf);
       velocityFilter_ += alpha * (raw - velocityFilter_);
     }
+    if (fabsf(velocityFilter_) < exitBand && fabsf(raw) < enterBand) {
+      velocityFilter_ = 0.0f;
+      velocityZero_ = true;
+    }
   }
-  if (!isfinite(velocityFilter_)) velocityFilter_ = 0.0f;
-  const float deadband = state.inTorqueMode() ? 1.0f : 0.5f;
-  if (fabsf(velocityFilter_) < deadband) velocityFilter_ = 0.0f;
+  if (!isfinite(velocityFilter_)) {
+    velocityFilter_ = 0.0f;
+    velocityZero_ = true;
+  }
   state.filteredVelocityRpm = velocityFilter_;
 }
 

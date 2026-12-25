@@ -350,64 +350,70 @@ static RecordInfo g_rec;
 static std::vector<JobSample> g_recSamples;
 static String g_lastJobId;
 
-// Telemetry filter: the S32 POSITION_REACHED state in compliant hold can
-// flicker with hold noise. Keep the public moving flag stable by requiring a
-// debounced raw state while a motion owner/stream/playback/homing is active,
-// and track physical velocity activity so ownership can clear even when the
-// raw flag stays high on a steady spring offset.
+// Telemetry filter: compliant hold makes tiny corrective moves and its S32
+// position-reached flag/velocity carry dither. Keep the public moving flag
+// based on real shaft displacement, a significant filtered velocity, an active
+// stream/replay/homing, or a clearly non-zero compliant target error, with
+// dwell on both edges. Tiny hold corrections are ignored even on older S32
+// firmware whose raw motorState still chatters.
 struct MotionFilter {
+  bool havePos = false;
+  float lastPos = 0.0f;
+  uint32_t lastPosMs = 0;
+  uint32_t lastPhysicalMs = 0;
+  uint32_t lastActivityMs = 0;
   bool moving = false;
-  bool rawActive = false;
-  uint32_t rawSinceMs = 0;
-  uint32_t lastRawMs = 0;
 };
 static MotionFilter g_motionFilter;
-static uint32_t g_lastPhysicalMotionMs = 0;
-
-static bool motionContextActive() {
-  if (g_stream.active) return true;
-  if (g_playback.active && !g_playback.paused) return true;
-  if (g_s32.state.homingActive() || g_owner == OWNER_HOMING) return true;
-  return g_owner != OWNER_NONE;
-}
 
 static void updateMotionFilter(uint32_t now) {
   const s32::State &s = g_s32.state;
   if (!s.linkOk) {
+    g_motionFilter.havePos = false;
     g_motionFilter.moving = false;
-    g_motionFilter.rawActive = false;
-    g_lastPhysicalMotionMs = now;
+    g_motionFilter.lastPhysicalMs = now;
+    g_motionFilter.lastActivityMs = now;
     return;
   }
-  // Filtered velocity is zero inside the hold deadband; any real motion
-  // refreshes this timestamp.
-  if (fabsf(s.velocity()) >= 0.5f) g_lastPhysicalMotionMs = now;
-  if (!motionContextActive()) {
-    g_motionFilter.moving = false;
-    g_motionFilter.rawActive = false;
-    return;
-  }
-  const bool raw = s.motorState != 0;
-  const bool physicallyMoving = (uint32_t)(now - g_lastPhysicalMotionMs) <= 450;
-  if (raw) {
-    g_motionFilter.lastRawMs = now;
-    if (!g_motionFilter.rawActive) {
-      g_motionFilter.rawActive = true;
-      g_motionFilter.rawSinceMs = now;
-    }
-    const bool clearlyMoving = fabsf(s.velocity()) >= 2.0f;
-    if (!g_motionFilter.moving &&
-        (clearlyMoving ||
-         (physicallyMoving && (uint32_t)(now - g_motionFilter.rawSinceMs) >= 120))) {
-      g_motionFilter.moving = true;
-    }
+  if (!g_motionFilter.havePos) {
+    g_motionFilter.havePos = true;
+    g_motionFilter.lastPos = s.position();
+    g_motionFilter.lastPosMs = now;
+    g_motionFilter.lastPhysicalMs = now;
+    g_motionFilter.lastActivityMs = now;
   } else {
-    g_motionFilter.rawActive = false;
-    if (g_motionFilter.moving &&
-        (uint32_t)(now - g_motionFilter.lastRawMs) >= 350) {
-      g_motionFilter.moving = false;
+    const uint32_t dt = now - g_motionFilter.lastPosMs;
+    if (dt >= 150) {
+      const float delta = fabsf(s.position() - g_motionFilter.lastPos);
+      const float speedDegPerSec = delta * 1000.0f / (float)dt;
+      // Ignore compliant dither: require a real displacement above half a
+      // degree and at least 1 RPM (6 deg/s) sustained over the sample.
+      if (delta >= 0.5f && speedDegPerSec >= 6.0f) {
+        g_motionFilter.lastPhysicalMs = now;
+        g_motionFilter.lastActivityMs = now;
+      }
+      g_motionFilter.lastPos = s.position();
+      g_motionFilter.lastPosMs = now;
+    }
+    if (fabsf(s.velocity()) >= 5.0f) {
+      g_motionFilter.lastPhysicalMs = now;
+      g_motionFilter.lastActivityMs = now;
     }
   }
+  if (s.homingActive() || g_owner == OWNER_HOMING) {
+    g_motionFilter.lastActivityMs = now;
+  }
+  // A real compliant target move has a large target error before the 4 Hz
+  // torque position snapshot catches up. Holding at target stays below this.
+  if (g_owner != OWNER_NONE && s.loopMode == s32::LOOP_COMPLIANT &&
+      fabsf(s.targetError) >= 2.0f) {
+    g_motionFilter.lastActivityMs = now;
+  }
+  const bool commandedActive = g_stream.active ||
+      (g_playback.active && !g_playback.paused) ||
+      s.homingActive() || g_owner == OWNER_HOMING;
+  const bool activity = (uint32_t)(now - g_motionFilter.lastActivityMs) <= 350;
+  g_motionFilter.moving = commandedActive || activity;
 }
 
 bool appMotionMoving() { return g_motionFilter.moving; }
@@ -475,7 +481,7 @@ static bool holdInputActive() {
 static void clearOwnerIfIdle(uint32_t now) {
   if (g_playback.active || g_stream.active) return;
   const bool rawIdle = g_s32.state.motorState == 0;
-  const bool motionIdle = (uint32_t)(now - g_lastPhysicalMotionMs) > 450;
+  const bool motionIdle = (uint32_t)(now - g_motionFilter.lastPhysicalMs) > 450;
   if (g_owner == OWNER_GUI) {
     if ((uint32_t)(now - g_ownerSetMs) > 500 && (rawIdle || motionIdle)) {
       g_owner = OWNER_NONE;
