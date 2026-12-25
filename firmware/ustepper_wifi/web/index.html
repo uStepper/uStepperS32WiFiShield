@@ -1,0 +1,556 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0B0B0C">
+  <title>uStepper S32 WiFi</title>
+  <link rel="icon" href="/assets/logo-cube.png">
+  <script>
+    (() => {
+      try {
+        const saved = localStorage.getItem('us_theme');
+        const theme = saved === 'dark' || saved === 'light'
+          ? saved
+          : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        document.documentElement.dataset.theme = theme;
+      } catch (_) {
+        document.documentElement.dataset.theme = 'light';
+      }
+    })();
+  </script>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<div id="app">
+  <!-- Setup / login gate -->
+  <section id="gate" class="gate">
+    <div class="gate-panel">
+      <div class="gate-brand">
+        <img src="/assets/logo-dark.png" alt="uStepper" class="brand-logo logo-for-light">
+        <img src="/assets/logo-light.png" alt="uStepper" class="brand-logo logo-for-dark">
+        <span class="eyebrow">S32 WiFi Shield</span>
+        <button class="theme-toggle" type="button" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false">
+          <svg class="theme-icon icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z"/></svg>
+          <svg class="theme-icon icon-sun" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10Zm0-5h1v3h-2V2h1Zm0 17h1v3h-2v-3h1ZM2 11h3v2H2v-2Zm17 0h3v2h-3v-2ZM4.2 5.6l1.4-1.4 2.1 2.1-1.4 1.4-2.1-2.1Zm12.1 12.1 1.4-1.4 2.1 2.1-1.4 1.4-2.1-2.1Zm2.1-13.5 1.4 1.4-2.1 2.1-1.4-1.4 2.1-2.1ZM5.6 19.8l1.4 1.4-2.1 2.1-1.4-1.4 2.1-2.1Z"/></svg>
++        </button>
++      </div>
+      <div id="setupView" class="gate-body hidden">
+        <div class="kicker">First-time setup</div>
+        <h1>Give your motor a name and a key.</h1>
+        <p class="lead">The shield starts as an open setup hotspot. Motion is disabled until you choose a password. After setup, the hotspot is protected with that password.</p>
+        <form id="setupForm" autocomplete="off">
+          <label class="field">
+            <span>Motor name</span>
+            <input id="setupName" maxlength="40" value="uStepper motor" required>
+          </label>
+          <label class="field">
+            <span>Admin &amp; hotspot password</span>
+            <input id="setupPassword" type="password" minlength="8" maxlength="63" placeholder="At least 8 characters" required autocomplete="new-password">
+            <small>You will use this password to join <b id="setupApName">uStepper-XXXXXX</b> and to log in.</small>
+          </label>
+          <label class="field">
+            <span>Confirm password</span>
+            <input id="setupPassword2" type="password" minlength="8" maxlength="63" required autocomplete="new-password">
+          </label>
+          <details class="advanced-box">
+            <summary>Also connect to a WiFi network <span>optional</span></summary>
+            <label class="field"><span>Network name (2.4 GHz)</span><input id="setupWifiSsid" maxlength="32" autocomplete="off"></label>
+            <label class="field"><span>WiFi password</span><input id="setupWifiPass" type="password" maxlength="64" autocomplete="new-password"></label>
+          </details>
+          <p id="setupError" class="form-error hidden"></p>
+          <button class="btn btn-primary btn-wide" type="submit">Finish setup</button>
+        </form>
+        <div id="setupDone" class="setup-done hidden">
+          <div class="done-mark">✓</div>
+          <h2>Now reconnect to the protected hotspot</h2>
+          <p>Join <b id="doneApName">uStepper-XXXXXX</b> using the password you just chose. Then return to <b>http://192.168.4.1</b>.</p>
+          <p class="muted">Your browser may reconnect automatically. This page will resume when the connection is back.</p>
+        </div>
+      </div>
+      <div id="loginView" class="gate-body hidden">
+        <div class="kicker">Welcome back</div>
+        <h1 id="loginTitle">Connect to your motor.</h1>
+        <p class="lead">Enter the admin password for <b id="loginDevice">this shield</b>.</p>
+        <form id="loginForm" autocomplete="off">
+          <label class="field">
+            <span>Password</span>
+            <input id="loginPassword" type="password" required autocomplete="current-password">
+          </label>
+          <p id="loginError" class="form-error hidden"></p>
+          <button class="btn btn-primary btn-wide" type="submit">Unlock controls</button>
+        </form>
+        <p class="gate-help">Joined <b id="loginAp">uStepper-XXXXXX</b>? Open <b>http://192.168.4.1</b>. Forgot the password? Factory reset the shield to return to open setup.</p>
+      </div>
+    </div>
+    <div class="gate-aside">
+      <div class="aside-inner">
+        <div class="aside-kicker">uStepper S32</div>
+        <h2>One shield.<br>Two jobs.</h2>
+        <p>Live motor control in your browser, and a transparent Modbus RTU bridge to RS485 — at the same time.</p>
+        <div class="aside-points">
+          <div><b>Hold, spring, turn, push.</b><span>Set the motion you want, not the registers.</span></div>
+          <div><b>Teach &amp; replay.</b><span>Capture a path, save it, upload it, play it back smoothly.</span></div>
+          <div><b>Inputs that act locally.</b><span>Wire a switch to the S32 and hold or start a motion without WiFi.</span></div>
+        </div>
+        <div class="aside-foot">Local network only · no cloud account</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Main application -->
+  <div id="main" class="shell hidden">
+    <header class="topbar">
+      <div class="brand">
+        <img src="/assets/logo-light.png" alt="uStepper" class="brand-logo">
+        <div class="brand-text">
+          <div class="eyebrow">S32 WiFi Shield</div>
+          <div id="deviceName" class="device-name">uStepper motor</div>
+        </div>
+      </div>
+      <div class="top-actions">
+        <div id="linkPill" class="pill pill-neutral"><i class="dot"></i><span>Starting…</span></div>
+        <div id="statePill" class="pill pill-neutral"><span>Connecting</span></div>
+      </div>
+      <button class="theme-toggle" type="button" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false">
+        <svg class="theme-icon icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z"/></svg>
+        <svg class="theme-icon icon-sun" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10Zm0-5h1v3h-2V2h1Zm0 17h1v3h-2v-3h1ZM2 11h3v2H2v-2Zm17 0h3v2h-3v-2ZM4.2 5.6l1.4-1.4 2.1 2.1-1.4 1.4-2.1-2.1Zm12.1 12.1 1.4-1.4 2.1 2.1-1.4 1.4-2.1-2.1Zm2.1-13.5 1.4 1.4-2.1 2.1-1.4-1.4 2.1-2.1ZM5.6 19.8l1.4 1.4-2.1 2.1-1.4-1.4 2.1-2.1Z"/></svg>
+      </button>
+      <button id="stopBtn" class="stop-btn" title="Stop and apply the selected brake mode. Shortcut Esc or Space when a control is not focused.">
+        <span class="stop-icon"></span>
+        <span class="stop-text"><b>Stop</b><small>Esc / Space</small></span>
+      </button>
+    </header>
+
+    <nav class="tabs" aria-label="Sections">
+      <button class="tab active" data-tab="control"><span>01</span>Control</button>
+      <button class="tab" data-tab="teach"><span>02</span>Record &amp; replay</button>
+      <button class="tab" data-tab="triggers"><span>03</span>Triggers <em id="triggerDot" class="tab-em hidden"></em></button>
+      <button class="tab" data-tab="tuning"><span>04</span>Tuning</button>
+      <button class="tab" data-tab="settings"><span>05</span>Settings</button>
+    </nav>
+
+    <main class="content">
+      <div id="bannerStack" class="banner-stack"></div>
+
+      <!-- CONTROL -->
+      <section id="tab-control" class="tab-panel active">
+        <div class="control-grid">
+          <article class="card dark hero-card">
+            <div class="card-head">
+              <div class="eyebrow light">Shaft position</div>
+              <div id="heroOwner" class="micro-light">LIVE</div>
+            </div>
+            <div class="position-readout">
+              <span id="positionValue">0.00</span><span class="unit">°</span>
+            </div>
+            <div class="position-caption"><span id="positionHint">Actual shaft position</span></div>
+            <div class="rail-wrap" aria-hidden="true">
+              <div class="rail">
+                <div class="rail-zero"></div>
+                <div id="targetMarker" class="rail-marker target"></div>
+                <div id="actualMarker" class="rail-marker actual"></div>
+              </div>
+              <div class="rail-labels"><span>−180°</span><span>0°</span><span>+180°</span></div>
+            </div>
+            <div class="hero-metrics">
+              <div><span>Speed</span><b id="heroSpeed">0.0 <small>RPM</small></b></div>
+              <div><span>Mode</span><b id="heroMode">—</b></div>
+              <div><span>Torque</span><b id="heroTorque">0.0 <small>%</small></b></div>
+              <div><span>Current</span><b id="heroCurrent">0.00 <small>A</small></b></div>
+            </div>
+          </article>
+
+          <article class="card mode-card">
+            <div class="card-head">
+              <div><div class="kicker">Motor modes</div><h2>Loop, motion and brake</h2></div>
+            </div>
+            <div class="mode-selects">
+              <label class="field"><span>Loop mode</span>
+                <select id="loopModeSelect" aria-label="Loop mode">
+                  <option value="0">Open loop</option>
+                  <option value="1">Closed loop</option>
+                  <option value="2">Compliant</option>
+                  <option value="3">Direct torque</option>
+                </select>
+              </label>
+              <label class="field"><span>Motion mode</span>
+                <select id="motionModeSelect" aria-label="Motion mode">
+                  <option value="0">Absolute Angle</option>
+                  <option value="1">Speed</option>
+                  <option value="3">Relative Angle</option>
+                </select>
+              </label>
+              <label class="field"><span>Brake mode</span>
+                <select id="brakeModeSelect" aria-label="Brake mode">
+                  <option value="0">Freewheel</option>
+                  <option value="1">Cool brake</option>
+                  <option value="2">Hard brake</option>
+                  <option value="3">Compliant stop</option>
+                </select>
+              </label>
+            </div>
+            <p id="modeHelp" class="note">Open loop runs the step driver without encoder correction. Closed loop adds encoder position and speed control.</p>
+          </article>
+
+          <article class="card controls-card">
+            <div class="card-head">
+              <div><div class="kicker">Live control</div><h2 id="controlTitle">Speed lever</h2></div>
+              <div id="controlHint" class="micro">Pull to set speed. Release to stop.</div>
+            </div>
+
+            <div id="leverControls" class="control-set">
+              <div class="lever-head"><span>Speed command</span><b id="leverValue">0 RPM</b></div>
+              <div class="slider-row lever-row">
+                <span class="slider-end">−</span>
+                <input id="speedLever" class="slider lever" type="range" min="-100" max="100" step="1" value="0" aria-label="Speed lever. Centre stops. Pull left for reverse and right for forward.">
+                <span class="slider-end">+</span>
+              </div>
+              <div class="slider-scale"><span id="leverMin">−500 RPM</span><span>Centre stops</span><span id="leverMax">+500 RPM</span></div>
+              <p class="note">Pull left or right to set speed linearly up to the maximum. Release to return to the centre and stop. Using the lever selects Speed motion mode.</p>
+            </div>
+
+            <div id="forceControls" class="control-set hidden">
+              <div class="hold-banner"><span class="hold-hand">↔</span><div><b>Hold to apply force.</b> Release stops using the selected brake mode.</div></div>
+              <div class="value-row">
+                <div class="value-box"><span>Target torque</span><div><input id="forceInput" type="number" step="1" value="10" aria-label="Target torque"><b>%</b></div></div>
+                <div class="metric-inline"><span>Torque limit</span><b id="forceLimit">100%</b></div>
+              </div>
+              <div class="slider-row">
+                <span class="slider-end">−</span>
+                <input id="forceSlider" class="slider" type="range" min="-100" max="100" step="1" value="10" aria-label="Torque slider">
+                <span class="slider-end">+</span>
+              </div>
+              <div class="slider-scale"><span>Reverse</span><span>Hold slider to push</span><span>Forward</span></div>
+            </div>
+
+            <div id="angleControls" class="control-set">
+              <div class="value-row">
+                <div class="value-box"><span>Target angle</span><div><input id="targetInput" type="number" step="1" min="-36000" max="36000" value="0" aria-label="Target angle"><b class="deg-unit">°</b></div></div>
+                <button id="goBtn" class="btn btn-dark">Move to target</button>
+              </div>
+              <div class="relative-row">
+                <span class="row-label">Turn by</span>
+                <button class="chip" data-rel="-90">−90°</button>
+                <button class="chip" data-rel="-10">−10°</button>
+                <button class="chip" data-rel="-1">−1°</button>
+                <button class="chip" data-rel="1">+1°</button>
+                <button class="chip" data-rel="10">+10°</button>
+                <button class="chip" data-rel="90">+90°</button>
+              </div>
+              <div class="relative-custom">
+                <label class="field compact"><span>Custom relative angle <small>degrees</small></span><input id="relInput" type="number" step="1" min="-36000" max="36000" value="10" aria-label="Relative move angle"></label>
+                <button id="relBtn" class="btn btn-outline btn-small">Move by angle</button>
+              </div>
+              <p id="angleHint" class="note">Move to target selects Absolute Angle. Turn by selects Relative Angle.</p>
+            </div>
+            <p id="controlDisabled" class="inline-error hidden"></p>
+          </article>
+
+          <article class="card feel-card">
+            <div class="card-head">
+              <div><div class="kicker">Compliant feel</div><h2>How firmly should it hold?</h2></div>
+            </div>
+            <div class="segmented" id="stiffnessSeg" role="group" aria-label="Stiffness">
+              <button data-level="1">Soft</button>
+              <button data-level="2">Gentle</button>
+              <button data-level="3">Balanced</button>
+              <button data-level="4">Firm</button>
+              <button data-level="5">Stiff</button>
+            </div>
+            <div class="feel-slider">
+              <div class="feel-head"><span>Maximum spring force</span><b id="complianceOut">20%</b></div>
+              <input id="complianceSlider" class="slider" type="range" min="0" max="100" step="1" value="20" aria-label="Maximum spring force">
+              <div class="slider-scale"><span>Yields easily</span><span>Holds firmly</span></div>
+            </div>
+            <p class="note">A pushed shaft moves aside above this force, then returns toward its target. The global torque limit remains an overall cap.</p>
+            <div id="feelUnavailable" class="inline-note hidden">Compliant controls need TORQUE-capable S32 firmware with a successful calibration.</div>
+          </article>
+
+          <article class="card homing-card">
+            <div class="card-head">
+              <div><div class="kicker">Homing</div><h2>Find the end stop</h2></div>
+              <div id="homeBadge" class="state-badge">Idle</div>
+            </div>
+            <div class="form-grid home-form">
+              <label class="field"><span>Direction</span>
+                <select id="homeDir">
+                  <option value="1">Clockwise (CW)</option>
+                  <option value="0">Counter-clockwise (CCW)</option>
+                </select>
+              </label>
+              <label class="field"><span>Velocity <small>RPM</small></span><input id="homeVel" type="number" min="10" max="1000" step="1" value="40"></label>
+              <label class="field"><span>Stall threshold <small>−64 to 63</small></span><input id="homeThr" type="number" min="-64" max="63" step="1" value="4"></label>
+              <label class="field"><span>Timeout <small>seconds</small></span><input id="homeTimeout" type="number" min="1" max="600" step="1" value="60"></label>
+            </div>
+            <div class="row-gap home-actions">
+              <button id="homeSaveBtn" class="btn btn-outline btn-small" type="button">Save homing settings</button>
+              <button id="homeBtn" class="btn btn-dark" type="button">Home</button>
+              <button id="abortHomeBtn" class="btn btn-outline hidden" type="button">Abort homing</button>
+            </div>
+            <p id="homeNote" class="note">Homing moves toward a mechanical end stop until StallGuard detects a stall, then sets that position as 0°. From Compliant or Direct torque it uses Closed loop while homing and restores the previous mode afterwards.</p>
+            <p id="homeError" class="inline-error hidden"></p>
+          </article>
+
+          <article class="card quick-card">
+            <div class="card-head"><div><div class="kicker">Quick actions</div><h2>Housekeeping</h2></div></div>
+            <div class="quick-grid">
+              <button class="btn btn-outline" id="zeroBtn"><span>0°</span><div><b>Set zero here</b><small>Make the current angle the new 0°</small></div></button>
+              <button class="btn btn-outline" id="clearFaultBtn"><span>!</span><div><b>Clear torque fault</b><small>Reset a latched protection trip</small></div></button>
+              <button class="btn btn-outline" id="freeBtn"><span>F</span><div><b>Freewheel now</b><small>Select Freewheel and release the outputs</small></div></button>
+            </div>
+            <div class="power-line">
+              <span>Torque outputs</span>
+              <span id="outputsState" class="state-badge">—</span>
+            </div>
+          </article>
+
+          <article class="card telemetry-card">
+            <div class="card-head"><div><div class="kicker">Telemetry</div><h2>What the motor is doing</h2></div></div>
+            <div class="telemetry-grid">
+              <div><span>Position error</span><b id="telError">0.00°</b></div>
+              <div><span>Driver speed</span><b id="telDriver">0.0 rpm</b></div>
+              <div><span>Encoder speed</span><b id="telEncoder">0.0 rpm</b></div>
+              <div><span>Current / full scale</span><b id="telCurrent">0.00 / 0.00 A</b></div>
+              <div><span>Effective yield band</span><b id="telYield">0.00°</b></div>
+              <div><span>Speed limit</span><b id="telMaxSpeed">500 rpm</b></div>
+              <div><span>Acceleration limit</span><b id="telMaxAccel">100 rev/s²</b></div>
+              <div><span>Torque loop overruns</span><b id="telOverruns">0</b></div>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- TEACH -->
+      <section id="tab-teach" class="tab-panel">
+        <div class="teach-grid">
+          <article class="card record-card">
+            <div class="card-head">
+              <div><div class="kicker">Teach mode</div><h2>Record a motion</h2></div>
+              <div id="recBadge" class="state-badge">Idle</div>
+            </div>
+            <p class="card-lead">Move the motor by hand in Compliant loop, use the controls, or turn it with the speed lever. The shield samples the real shaft position 20 times a second.</p>
+            <div class="record-stats">
+              <div><span>Positions captured</span><b id="recCount">0</b></div>
+              <div><span>Duration</span><b id="recDuration">0:00</b></div>
+              <div><span>Limit</span><b>2:00</b></div>
+            </div>
+            <div class="record-actions">
+              <button id="recordBtn" class="btn btn-primary"><span class="rec-dot"></span><span id="recordBtnText">Start recording</span></button>
+              <div class="record-name-wrap">
+                <input id="recordName" maxlength="40" placeholder="Name this motion" value="My motion">
+                <button id="saveRecordBtn" class="btn btn-dark" disabled>Stop &amp; save</button>
+              </div>
+            </div>
+            <p class="note">A recording stores the path, not the forces. Replaying in Compliant loop will follow the same positions with the stiffness and force limits active at playback time.</p>
+          </article>
+
+          <article class="card playback-card">
+            <div class="card-head">
+              <div><div class="kicker">Replay</div><h2>Play a saved motion</h2></div>
+              <div id="pbBadge" class="state-badge">Idle</div>
+            </div>
+            <label class="field compact"><span>Motion</span><select id="playJobSelect"></select></label>
+            <div class="play-options">
+              <label class="field compact"><span>Speed</span>
+                <select id="playSpeed"><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select>
+              </label>
+              <label class="check-line"><input id="playRepeat" type="checkbox"><span>Repeat until stopped</span></label>
+            </div>
+            <div class="progress-wrap"><div class="progress"><div id="playProgress" class="progress-fill"></div></div><span id="playProgressText">0%</span></div>
+            <div class="play-actions">
+              <button id="playBtn" class="btn btn-primary">▶ Play</button>
+              <button id="pauseBtn" class="btn btn-outline" disabled>Pause</button>
+              <button id="pausePlaybackBtn" class="btn btn-quiet" disabled>Stop replay</button>
+            </div>
+            <p class="note" id="playNote">Replay starts from the current shaft position and follows the recorded path. It needs the extended S32 firmware.</p>
+            <p id="playError" class="inline-error hidden"></p>
+          </article>
+
+          <article class="card timeline-card">
+            <div class="card-head">
+              <div><div class="kicker">Path preview</div><h2 id="timelineTitle">Select a motion</h2></div>
+              <div id="timelineMeta" class="micro">—</div>
+            </div>
+            <div class="timeline-wrap"><svg id="timelineSvg" viewBox="0 0 800 180" preserveAspectRatio="none" aria-label="Position over time preview"></svg></div>
+            <div class="timeline-axis"><span>Start</span><span>Time</span><span>End</span></div>
+          </article>
+
+          <article class="card jobs-card">
+            <div class="card-head">
+              <div><div class="kicker">Library</div><h2>Saved motions</h2></div>
+              <label class="btn btn-outline btn-small file-btn">Upload motion<input id="uploadJob" type="file" accept=".json,application/json" hidden></label>
+            </div>
+            <div id="jobsEmpty" class="empty-state">No motions saved yet. Record one above, or upload a JSON recording.</div>
+            <div id="jobsList" class="jobs-list"></div>
+          </article>
+        </div>
+      </section>
+
+      <!-- TRIGGERS -->
+      <section id="tab-triggers" class="tab-panel">
+        <div class="section-intro">
+          <div><div class="kicker">S32 inputs</div><h2>Make a switch part of the motion.</h2></div>
+          <p>These inputs are read on the S32 itself. A switch wired to an input can hold the motor even if WiFi or this browser disappears. Use a dry contact to GND only — never apply an external voltage.</p>
+        </div>
+        <div id="ioUnavailable" class="card notice hidden">The connected S32 firmware does not offer the extended input block. Update the S32 sketch to use triggers.</div>
+        <div id="inputsGrid" class="inputs-grid"></div>
+        <div class="card wiring-card">
+          <div>
+            <div class="kicker">Wiring</div>
+            <h3>Dry contact between pin and GND</h3>
+            <p>Enable the internal pull-up, then wire a push button, limit switch, relay contact or open-collector sensor between the pin and GND. The input is active while the contact is closed. Keep wires short and use shielded cable in electrically noisy cabinets.</p>
+          </div>
+          <div class="pin-diagram" aria-hidden="true">
+            <div class="pin-box"><b>D0 / D1 / D7 / D8</b><span>input</span></div>
+            <div class="wire"><i></i><span>switch / contact</span></div>
+            <div class="pin-box gnd"><b>GND</b><span>0 V</span></div>
+          </div>
+        </div>
+        <div class="card note-card">
+          <b>What the actions do</b>
+          <ul>
+            <li><b>Hold locally</b> — the S32 immediately stops the current motion and holds position. This is not a safety-rated emergency stop.</li>
+            <li><b>Pause / resume replay</b> — toggles a running replay. The S32 reports the event to the shield.</li>
+            <li><b>Start / stop replay</b> — starts the most recently used recording when idle, or stops an active replay.</li>
+            <li><b>Run only while closed</b> — a condition gate. Replay is refused while the contact is open, and the S32 holds immediately if it opens during motion.</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- TUNING -->
+      <section id="tab-tuning" class="tab-panel">
+        <div class="section-intro">
+          <div><div class="kicker">Motor limits</div><h2>Keep it inside what the machine can do.</h2></div>
+          <p>These limits apply to moves, the speed lever, live targets and replay. Hard brake uses the Run current. Stiffness and spring force also appear on the Control page for quick access.</p>
+        </div>
+        <div class="tuning-grid">
+          <article class="card">
+            <div class="card-head"><div><div class="kicker">Motion limits</div><h2>Speed and acceleration</h2></div></div>
+            <form id="limitForm" class="form-grid">
+              <label class="field"><span>Maximum speed <small>RPM</small></span><input id="tuneMaxSpeed" type="number" min="1" max="1000" step="1"></label>
+              <label class="field"><span>Maximum acceleration <small>rev/s²</small></span><input id="tuneMaxAccel" type="number" min="1" max="330" step="1"></label>
+              <label class="field"><span>Run current <small>% of driver scale</small></span><input id="tuneRunCurrent" type="number" min="1" max="100" step="1"></label>
+              <div class="form-action"><button class="btn btn-dark" type="submit">Apply motion limits</button></div>
+            </form>
+          </article>
+          <article class="card">
+            <div class="card-head"><div><div class="kicker">Compliance profile</div><h2>Spring and force limits</h2></div></div>
+            <form id="complianceForm" class="form-grid">
+              <label class="field"><span>Stiffness preset</span><select id="tuneStiffness"><option value="1">1 · Soft</option><option value="2">2 · Gentle</option><option value="3">3 · Balanced</option><option value="4">4 · Firm</option><option value="5">5 · Stiff</option></select></label>
+              <label class="field"><span>Maximum spring force <small>% rated torque</small></span><input id="tuneCompliance" type="number" min="0" max="100" step="1"></label>
+              <label class="field"><span>Global torque limit <small>% rated torque</small></span><input id="tuneTorqueLimit" type="number" min="0" max="100" step="1"></label>
+              <label class="field"><span>Yield band <small>degrees</small></span><input id="tuneYield" type="number" min="0.05" max="30" step="0.05"></label>
+              <div class="form-action"><button class="btn btn-dark" type="submit">Apply compliance limits</button></div>
+            </form>
+          </article>
+          <article class="card wide">
+            <details class="advanced-box">
+              <summary>Advanced position-loop gains <span>for commissioning engineers</span></summary>
+              <p class="note">Editing these values replaces the stiffness preset with manual gains. Keep the shaft free to move and increase gains gradually.</p>
+              <form id="gainsForm" class="form-grid three">
+                <label class="field"><span>Kp <small>%/°</small></span><input id="tuneKp" type="number" min="0.01" max="20" step="0.01"></label>
+                <label class="field"><span>Kd <small>%/(°/s)</small></span><input id="tuneKd" type="number" min="0" max="5" step="0.01"></label>
+                <label class="field"><span>Ki <small>%/(°·s)</small></span><input id="tuneKi" type="number" min="0" max="50" step="0.01"></label>
+                <div class="form-action"><button class="btn btn-outline" type="submit">Apply manual gains</button></div>
+              </form>
+            </details>
+          </article>
+          <article class="card wide diagnostics-card">
+            <div class="card-head"><div><div class="kicker">Diagnostics</div><h2>Link and protection</h2></div></div>
+            <div class="telemetry-grid four">
+              <div><span>Link state</span><b id="diagLink">—</b></div>
+              <div><span>Profile / capabilities</span><b id="diagProfile">—</b></div>
+              <div><span>S32 replies / errors</span><b id="diagCounts">—</b></div>
+              <div><span>Torque fault bits</span><b id="diagFault">—</b></div>
+              <div><span>Calibration fault</span><b id="diagCal">—</b></div>
+              <div><span>Speed/position loop</span><b id="diagLoop">—</b></div>
+              <div><span>Outputs</span><b id="diagOutputs">—</b></div>
+              <div><span>RS485 bridge</span><b id="diagRs485">—</b></div>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- SETTINGS -->
+      <section id="tab-settings" class="tab-panel">
+        <div class="settings-grid">
+          <article class="card">
+            <div class="card-head"><div><div class="kicker">Device &amp; WiFi</div><h2>Name, hotspot and home network</h2></div></div>
+            <form id="networkForm" class="form-grid">
+              <label class="field"><span>Device name</span><input id="netName" maxlength="40"></label>
+              <label class="field"><span>New admin &amp; hotspot password <small>leave empty to keep</small></span><input id="netPassword" type="password" minlength="8" maxlength="63" autocomplete="new-password" placeholder="At least 8 characters"></label>
+              <label class="field"><span>Home WiFi name <small>optional, 2.4 GHz</small></span><input id="netWifiSsid" maxlength="32" autocomplete="off"></label>
+              <label class="field"><span>Home WiFi password</span><input id="netWifiPass" type="password" maxlength="64" autocomplete="new-password"></label>
+              <div class="form-action row-gap">
+                <button type="submit" class="btn btn-dark">Save network settings</button>
+                <button type="button" id="scanBtn" class="btn btn-outline">Scan nearby networks</button>
+              </div>
+              <div id="scanResults" class="scan-results hidden"></div>
+            </form>
+            <p class="note">Changing the password restarts the hotspot. Reconnect to the new password, then log in again. The hotspot name is derived from the shield MAC and cannot collide with another shield: <b id="netApSsid">—</b>.</p>
+            <div class="address-box"><span>Open this interface at</span><b>http://192.168.4.1</b><span id="netStationInfo">Home network: not connected</span></div>
+          </article>
+
+          <article class="card">
+            <div class="card-head"><div><div class="kicker">RS485 bridge</div><h2>External Modbus RTU port</h2></div></div>
+            <form id="rs485Form" class="form-grid">
+              <label class="check-line"><input id="rsEnabled" type="checkbox"><span>Enable RS485 Modbus slave</span></label>
+              <label class="field"><span>Baud rate</span>
+                <select id="rsBaud"><option value="9600">9600</option><option value="19200">19200</option><option value="38400">38400</option><option value="57600">57600</option><option value="115200">115200</option></select>
+              </label>
+              <label class="field"><span>Modbus address</span><input id="rsUnit" type="number" min="1" max="247" step="1"></label>
+              <div class="form-action"><button class="btn btn-dark" type="submit">Apply RS485 settings</button></div>
+            </form>
+            <p class="note">An external master sees the S32 register map unchanged: same addresses, data formats and function codes. The local S32 link stays at 500 kbaud. While this browser or a replay owns motion, an external motion write receives a standard <i>slave busy</i> exception.</p>
+            <div class="telemetry-grid four compact-grid">
+              <div><span>Frames received</span><b id="rsFramesRx">0</b></div>
+              <div><span>Responses sent</span><b id="rsFramesTx">0</b></div>
+              <div><span>Exceptions</span><b id="rsExceptions">0</b></div>
+              <div><span>CRC / timeout errors</span><b id="rsErrors">0 / 0</b></div>
+            </div>
+          </article>
+
+          <article class="card">
+            <div class="card-head"><div><div class="kicker">Firmware</div><h2>Update and recovery</h2></div></div>
+            <div class="firmware-row">
+              <div><span>Installed version</span><b id="fwVersion">—</b></div>
+              <label class="btn btn-outline file-btn">Update over WiFi (.bin)<input id="otaFile" type="file" accept=".bin,firmware" hidden></label>
+            </div>
+            <div id="otaProgressWrap" class="progress-wrap hidden"><div class="progress"><div id="otaProgress" class="progress-fill"></div></div><span id="otaText">0%</span></div>
+            <p class="note">OTA uploads the application image only. The factory USB image writes everything at address 0x0 and is the recovery path if an update fails.</p>
+            <div class="danger-zone">
+              <h3>Reset</h3>
+              <p>Factory reset removes the password and returns to the open setup hotspot with motion disabled. Saved motions can be kept or erased.</p>
+              <div class="row-gap">
+                <button id="resetKeepBtn" class="btn btn-outline btn-small">Reset settings, keep motions</button>
+                <button id="resetEraseBtn" class="btn btn-danger btn-small">Erase everything</button>
+              </div>
+            </div>
+          </article>
+
+          <article class="card">
+            <div class="card-head"><div><div class="kicker">About</div><h2>uStepper S32 WiFi Shield</h2></div></div>
+            <dl class="about-list">
+              <dt>Hardware</dt><dd>ESP32-C3 + RS485 transceiver on a uStepper S32 shield</dd>
+              <dt>Local link</dt><dd>S32 Serial2, 500 kbaud, Modbus RTU</dd>
+              <dt>Hotspot</dt><dd id="aboutAp">—</dd>
+              <dt>mDNS</dt><dd id="aboutHost">—</dd>
+              <dt>MAC</dt><dd id="aboutMac">—</dd>
+              <dt>Interface version</dt><dd id="aboutVersion">—</dd>
+            </dl>
+          </article>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <span>uStepper S32 WiFi Shield · local control</span>
+      <span>Stop is not a safety-rated emergency stop. Keep a hardwired stop in place for unattended machinery.</span>
+    </footer>
+  </div>
+</div>
+<div id="toastStack" class="toast-stack" aria-live="polite"></div>
+<script src="/app.js"></script>
+</body>
+</html>

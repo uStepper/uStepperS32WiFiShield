@@ -16,8 +16,7 @@ covered by the manual.
 
 The [uStepper S32 WiFi Shield Manual](https://ustepper.com/docs/usteppers32wifi/html/index.html)
 is the single home for concepts, how-to guides, the web API, the Modbus
-register map, recording format and test report. It has full-text search and a
-dark mode.
+register map and recording format. It has full-text search and a dark mode.
 
 | I want to. | Read |
 |---|---|
@@ -30,7 +29,7 @@ dark mode.
 | Use the REST/WebSocket API | [Web API & WebSocket](https://ustepper.com/docs/usteppers32wifi/html/reference/web-api.html) |
 | Tune limits and gains | [Tuning & diagnostics](https://ustepper.com/docs/usteppers32wifi/html/guides/tuning.html) &middot; [Settings & defaults](https://ustepper.com/docs/usteppers32wifi/html/reference/defaults.html) |
 | Update the shield over WiFi | [Update over WiFi](https://ustepper.com/docs/usteppers32wifi/html/guides/ota.html) |
-| Fix a problem | [Troubleshooting](https://ustepper.com/docs/usteppers32wifi/html/troubleshooting.html) &middot; [Test report](https://ustepper.com/docs/usteppers32wifi/html/reference/testing.html) |
+| Fix a problem | [Troubleshooting](https://ustepper.com/docs/usteppers32wifi/html/troubleshooting.html) |
 | See what changed in 2.0.0 | [Release notes](https://ustepper.com/docs/usteppers32wifi/html/releases.html) |
 
 ## Quick start
@@ -121,10 +120,14 @@ branch; they remain available in git history on `main`.
 ## Repository layout
 
 ```text
-dist/                          prebuilt flasher, factory/OTA firmware and manifest
-firmware/ustepper_wifi/        unified ESP32-C3 firmware source (embedded web UI header in src/)
+dist/                           prebuilt flasher, factory/OTA firmware and manifest
+firmware/ustepper_wifi/         unified ESP32-C3 firmware source
+firmware/ustepper_wifi/web/     embedded web UI source and assets
+firmware/ustepper_wifi/tools/   firmware and web-asset build scripts
+flasher/                        Windows factory flasher source and build script
 ```
 
-The web UI source, manual sources and test/build work files are maintained
-outside this repository; the build and bench tools are not required for normal
-use of the shield.
+The firmware can be rebuilt from source with
+`python firmware\ustepper_wifi\tools\build_firmware.py` (see
+`firmware/ustepper_wifi/README.md`); the flasher build is described in
+`flasher/README.md`. Manual sources are maintained outside this repository.

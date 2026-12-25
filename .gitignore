@@ -4,8 +4,8 @@
 __pycache__/
 node_modules/
 .pytest_cache/
-tools/flasher/build/
-tools/flasher/dist/
+flasher/build/
+flasher/dist/
 *.spec.bak
 .DS_Store
 Thumbs.db
@@ -13,4 +13,3 @@ Thumbs.db
 # Generated / non-git assets (kept in the product folder on OneDrive)
 docs/
 doc/
-firmware/ustepper_wifi/web/
