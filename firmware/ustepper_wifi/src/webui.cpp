@@ -299,8 +299,9 @@ static void handleNetwork() {
 }
 
 static void handleScan() {
-  if (g_playback.active || g_record.active || g_s32.state.streamStatus == 1 ||
-      g_s32.state.motorState != 0 || appRs485TxBusy()) {
+  if (g_playback.active || g_record.active ||
+      g_s32.state.streamStatus == 1 || g_s32.state.homingActive() ||
+      appMotionMoving() || appRs485TxBusy()) {
     sendError(409, "Stop motion and recording, and let the RS485 reply finish, before scanning for WiFi networks");
     return;
   }
@@ -509,6 +510,15 @@ static bool tokenFromQuery(const char *url) {
 static void sendWsError(const String &message) {
   JsonDocument doc;
   doc["type"] = "error";
+  doc["message"] = message;
+  String out;
+  serializeJson(doc, out);
+  websocket.broadcastTXT(out);
+}
+
+void webBroadcastRelease(const String &message) {
+  JsonDocument doc;
+  doc["type"] = "release";
   doc["message"] = message;
   String out;
   serializeJson(doc, out);

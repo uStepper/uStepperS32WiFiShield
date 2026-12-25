@@ -64,6 +64,10 @@
     inputsBuiltFor: '',
     lastMode: '',
     targetDirty: false,
+    complianceDirty: false,
+    compliancePending: null,
+    rs485Dirty: false,
+    rs485Pending: null,
     homeLoaded: false,
     otaBusy: false,
     setupPoll: null,
@@ -262,6 +266,16 @@
           stopStream(false);
         }
         toast(text, 'err', 6000);
+        return;
+      }
+      if (msg.type === 'release') {
+        const wasActive = Boolean(S.leverActive || S.stream);
+        if (S.leverActive) {
+          S.leverActive = false;
+          resetLever();
+        }
+        stopStream(false);
+        if (wasActive && msg.message) toast(msg.message, 'warn', 5000);
         return;
       }
       if (msg.motion) applyStatus(msg);
@@ -537,7 +551,15 @@
     });
     $('feelUnavailable').classList.toggle('hidden', feelOk);
     $('complianceSlider').disabled = !feelOk;
-    if (document.activeElement !== $('complianceSlider')) {
+    const complianceEditing = S.complianceDirty || document.activeElement === $('complianceSlider');
+    if (S.compliancePending) {
+      const pending = S.compliancePending;
+      const confirmed = Math.abs(Number(m.complianceTorque) - pending.value) < 0.75;
+      if (confirmed || Date.now() - pending.at > 1200) {
+        S.compliancePending = null;
+      }
+    }
+    if (!complianceEditing && !S.compliancePending) {
       $('complianceSlider').value = m.complianceTorque;
       $('complianceOut').textContent = `${Math.round(m.complianceTorque)}%`;
     }
@@ -878,8 +900,31 @@
     run(() => api('/api/config', { stiffness: Number(b.dataset.level) }), 'Stiffness updated');
   }));
   const complianceSlider = $('complianceSlider');
-  complianceSlider.addEventListener('input', () => { $('complianceOut').textContent = `${complianceSlider.value}%`; });
-  complianceSlider.addEventListener('change', () => run(() => api('/api/config', { complianceTorque: Number(complianceSlider.value) }), 'Spring force updated'));
+  complianceSlider.addEventListener('pointerdown', () => { S.complianceDirty = true; });
+  complianceSlider.addEventListener('keydown', () => { S.complianceDirty = true; });
+  complianceSlider.addEventListener('input', () => {
+    S.complianceDirty = true;
+    S.compliancePending = null;
+    $('complianceOut').textContent = `${complianceSlider.value}%`;
+  });
+  complianceSlider.addEventListener('blur', () => { S.complianceDirty = false; });
+  complianceSlider.addEventListener('change', async () => {
+    const value = Number(complianceSlider.value);
+    S.complianceDirty = false;
+    S.compliancePending = { value, at: Date.now() };
+    const ok = await run(async () => {
+      await api('/api/config', { complianceTorque: value });
+      return true;
+    }, 'Spring force updated');
+    if (!ok) {
+      S.compliancePending = null;
+      if (S.status) applyStatus(S.status);
+      return;
+    }
+    if (S.status && S.status.motion) S.status.motion.complianceTorque = value;
+    $('complianceSlider').value = value;
+    $('complianceOut').textContent = `${Math.round(value)}%`;
+  });
 
   $('zeroBtn').addEventListener('click', () => {
     if (!confirm('Make the current shaft position the new 0°?')) return;
@@ -1246,8 +1291,22 @@
       $('rsUnit').value = s.rs485.unit;
       S.settingsLoaded = true;
     }
-    // Reflect external setting changes when the RS485 form is not focused.
-    if (!(document.activeElement && document.activeElement.closest('#rs485Form'))) {
+    // Reflect external setting changes unless the operator is editing the form
+    // or a just-submitted change is still waiting for the status echo.
+    if (S.rs485Pending) {
+      const pending = S.rs485Pending;
+      const rs = s.rs485 || {};
+      const confirmed = Boolean(rs.enabled) === Boolean(pending.enabled) &&
+        Number(rs.baud) === Number(pending.baud) &&
+        Number(rs.unit) === Number(pending.unit);
+      if (confirmed || Date.now() - pending.at > 2000) S.rs485Pending = null;
+      else {
+        $('rsEnabled').checked = Boolean(pending.enabled);
+        $('rsBaud').value = String(pending.baud);
+        $('rsUnit').value = pending.unit;
+      }
+    }
+    if (!S.rs485Dirty && !S.rs485Pending && !(document.activeElement && document.activeElement.closest('#rs485Form'))) {
       $('rsEnabled').checked = Boolean(s.rs485.enabled);
       $('rsBaud').value = String(s.rs485.baud);
       $('rsUnit').value = s.rs485.unit;
@@ -1285,10 +1344,23 @@
     btn.disabled = false; btn.textContent = 'Scan nearby networks';
   });
 
+  ['rsEnabled', 'rsBaud', 'rsUnit'].forEach((id) => {
+    $(id).addEventListener('input', () => { S.rs485Dirty = true; });
+    $(id).addEventListener('change', () => { S.rs485Dirty = true; });
+  });
   $('rs485Form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const body = { enabled: $('rsEnabled').checked, baud: Number($('rsBaud').value), unit: Number($('rsUnit').value) };
-    await run(() => api('/api/rs485', body), 'RS485 settings applied');
+    S.rs485Dirty = true;
+    const ok = await run(async () => {
+      await api('/api/rs485', body);
+      return true;
+    }, 'RS485 settings applied');
+    if (!ok) return;
+    S.rs485Dirty = false;
+    S.rs485Pending = { ...body, at: Date.now() };
+    if (S.status && S.status.rs485) Object.assign(S.status.rs485, body);
+    await refreshStatus();
   });
 
   $('otaFile').addEventListener('change', (e) => {

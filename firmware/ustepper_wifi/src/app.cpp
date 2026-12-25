@@ -350,6 +350,68 @@ static RecordInfo g_rec;
 static std::vector<JobSample> g_recSamples;
 static String g_lastJobId;
 
+// Telemetry filter: the S32 POSITION_REACHED state in compliant hold can
+// flicker with hold noise. Keep the public moving flag stable by requiring a
+// debounced raw state while a motion owner/stream/playback/homing is active,
+// and track physical velocity activity so ownership can clear even when the
+// raw flag stays high on a steady spring offset.
+struct MotionFilter {
+  bool moving = false;
+  bool rawActive = false;
+  uint32_t rawSinceMs = 0;
+  uint32_t lastRawMs = 0;
+};
+static MotionFilter g_motionFilter;
+static uint32_t g_lastPhysicalMotionMs = 0;
+
+static bool motionContextActive() {
+  if (g_stream.active) return true;
+  if (g_playback.active && !g_playback.paused) return true;
+  if (g_s32.state.homingActive() || g_owner == OWNER_HOMING) return true;
+  return g_owner != OWNER_NONE;
+}
+
+static void updateMotionFilter(uint32_t now) {
+  const s32::State &s = g_s32.state;
+  if (!s.linkOk) {
+    g_motionFilter.moving = false;
+    g_motionFilter.rawActive = false;
+    g_lastPhysicalMotionMs = now;
+    return;
+  }
+  // Filtered velocity is zero inside the hold deadband; any real motion
+  // refreshes this timestamp.
+  if (fabsf(s.velocity()) >= 0.5f) g_lastPhysicalMotionMs = now;
+  if (!motionContextActive()) {
+    g_motionFilter.moving = false;
+    g_motionFilter.rawActive = false;
+    return;
+  }
+  const bool raw = s.motorState != 0;
+  const bool physicallyMoving = (uint32_t)(now - g_lastPhysicalMotionMs) <= 450;
+  if (raw) {
+    g_motionFilter.lastRawMs = now;
+    if (!g_motionFilter.rawActive) {
+      g_motionFilter.rawActive = true;
+      g_motionFilter.rawSinceMs = now;
+    }
+    const bool clearlyMoving = fabsf(s.velocity()) >= 2.0f;
+    if (!g_motionFilter.moving &&
+        (clearlyMoving ||
+         (physicallyMoving && (uint32_t)(now - g_motionFilter.rawSinceMs) >= 120))) {
+      g_motionFilter.moving = true;
+    }
+  } else {
+    g_motionFilter.rawActive = false;
+    if (g_motionFilter.moving &&
+        (uint32_t)(now - g_motionFilter.lastRawMs) >= 350) {
+      g_motionFilter.moving = false;
+    }
+  }
+}
+
+bool appMotionMoving() { return g_motionFilter.moving; }
+
 struct PlaybackRuntime {
   Job job;
   uint32_t originActual = 0;
@@ -385,7 +447,7 @@ static bool motionBlockedByRs485(uint32_t now) {
   if (g_owner != OWNER_RS485) return false;
   if (g_playback.active || g_stream.active) return false;
   if ((int32_t)(g_rs485LeaseUntil - now) > 0) return true;
-  return g_s32.state.motorState != 0;
+  return appMotionMoving();
 }
 
 static bool gatesSatisfied() {
@@ -412,12 +474,14 @@ static bool holdInputActive() {
 
 static void clearOwnerIfIdle(uint32_t now) {
   if (g_playback.active || g_stream.active) return;
+  const bool rawIdle = g_s32.state.motorState == 0;
+  const bool motionIdle = (uint32_t)(now - g_lastPhysicalMotionMs) > 450;
   if (g_owner == OWNER_GUI) {
-    if ((uint32_t)(now - g_ownerSetMs) > 500 && g_s32.state.motorState == 0) {
+    if ((uint32_t)(now - g_ownerSetMs) > 500 && (rawIdle || motionIdle)) {
       g_owner = OWNER_NONE;
     }
   } else if (g_owner == OWNER_RS485) {
-    if ((int32_t)(g_rs485LeaseUntil - now) < 0 && g_s32.state.motorState == 0) {
+    if ((int32_t)(g_rs485LeaseUntil - now) < 0 && (rawIdle || motionIdle)) {
       g_owner = OWNER_NONE;
     }
   } else if (g_owner == OWNER_PLAYBACK && !g_playback.active) {
@@ -447,6 +511,10 @@ static bool takeManualControl(uint32_t now, String &error) {
   }
   if (g_stream.active) {
     appStopStream(true);
+    // Another controller (Home Assistant, a one-shot REST call or homing)
+    // is taking over. Tell the browser to release its held control instead of
+    // re-sending the old stream on the next tick.
+    webBroadcastRelease("Live control stopped by another controller. Release the control before starting again.");
   }
   g_owner = OWNER_GUI;
   g_ownerSetMs = now;
@@ -1185,7 +1253,7 @@ bool appMove(float value, bool relative, String &error) {
     return false;
   }
   if (relative) {
-    if (s.opMode == s32::OP_REL_ANGLE && s.motorState != 0) {
+    if (s.opMode == s32::OP_REL_ANGLE && appMotionMoving()) {
       error = "Wait for the current relative move to finish";
       return false;
     }
@@ -1236,9 +1304,13 @@ bool appStopHold(String &error) {
     // register was written; both paths end in hold.
     g_s32.write(s32::REG_TRAJ_CONTROL, 5);
   }
+  const bool hadStream = g_stream.active;
   stopStreamInternal(false);
   if (g_playback.active) stopPlaybackInternal(false);
   g_owner = OWNER_NONE;
+  if (hadStream) {
+    webBroadcastRelease("Live control stopped by Stop. Release the control before starting again.");
+  }
   return true;
 }
 
@@ -1257,9 +1329,13 @@ bool appFreewheel(String &error) {
     error = "The S32 did not acknowledge freewheel";
     return false;
   }
+  const bool hadStream = g_stream.active;
   stopStreamInternal(false);
   if (g_playback.active) stopPlaybackInternal(false);
   g_owner = OWNER_NONE;
+  if (hadStream) {
+    webBroadcastRelease("Live control stopped by Freewheel. Release the control before starting again.");
+  }
   return true;
 }
 
@@ -1784,7 +1860,7 @@ static void addMotion(JsonObject m) {
   m["driverRpm"] = s.driverRpm;
   m["encoderRpm"] = s.encoderRpm;
   m["motorState"] = s.motorState;
-  m["moving"] = s.motorState != 0;
+  m["moving"] = appMotionMoving();
   m["stalled"] = s.stall != 0;
   m["loopMode"] = s.loopMode;
   m["loopName"] = loopModeName(s.loopMode);
@@ -2046,6 +2122,7 @@ void appLoop() {
   updateStream(now);
   updatePlayback(now);
   updateRecording(now);
+  updateMotionFilter(now);
   clearOwnerIfIdle(now);
   rs485Poll(now);
 

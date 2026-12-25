@@ -157,6 +157,10 @@ struct State {
   uint16_t motorState = 0;
   uint16_t stall = 0;
 
+  // Filtered display/telemetry velocity (see Client::poll). The raw values
+  // above stay untouched for diagnostics and control decisions.
+  float filteredVelocityRpm = 0.0f;
+
   // Extended fast telemetry
   uint16_t streamStatus = 0;
   uint16_t streamEpoch = 0;
@@ -232,7 +236,8 @@ struct State {
   bool overtemp() const { return (torqueStatus & 0x0010) != 0; }
   bool inTorqueMode() const { return loopMode == LOOP_COMPLIANT || loopMode == LOOP_DIRECT_TORQUE; }
   float position() const { return inTorqueMode() ? torquePosition : angle; }
-  float velocity() const { return inTorqueMode() ? (positionVelocity / 6.0f) : driverRpm; }
+  float velocity() const { return filteredVelocityRpm; }
+  float velocityRaw() const { return inTorqueMode() ? (positionVelocity / 6.0f) : driverRpm; }
   float displacementTarget() const { return inTorqueMode() ? torquePosition : angle; }
 };
 
@@ -277,6 +282,11 @@ class Client {
   bool fastPolled_ = false;
   bool slowPolled_ = false;
   uint8_t profileProbeFailures_ = 0;
+
+  bool filterInit_ = false;
+  uint32_t lastFilterMs_ = 0;
+  uint16_t lastFilterLoopMode_ = 0xFFFF;
+  float velocityFilter_ = 0.0f;
 
   bool pollFast();
   bool pollSlow();

@@ -105,6 +105,7 @@ void appRequestApRestart();
 String appStatusJson();
 bool appSetStream(uint16_t control, float value, String &error);
 void appStopStream(bool sendStop);
+bool appMotionMoving();
 
 // Manual control
 bool appSetLoopMode(int mode, String &error);

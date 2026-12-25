@@ -108,8 +108,18 @@ branch; they remain available in git history on `main`.
   replay, or run-only-while-closed gate.
 - **RS485 bridge:** Modbus RTU slave, unit ID 1-247, 9600-115200 baud, function
   codes 03/06/16, registers 0-127. External motion writes return exception
-  `0x06` while the GUI stream, replay or homing owns motion. Reads, Stop and homing abort pass.
-  Local S32 link is 500 kbaud.
+  `0x06` while the GUI stream, replay, homing or an active manual command owns
+  motion. Reads, Stop and homing abort pass. Local S32 link is 500 kbaud.
+  An accepted RS485 motion write takes a 1.5 s lease (kept while the shaft
+  moves); GUI and Home Assistant manual commands wait for it. Stop always wins
+  from any source and releases browser live control. The GUI, Home Assistant
+  and RS485 master are last-writer-wins within these ownership rules; no source
+  reserves the motor permanently.
+- **Telemetry and handover:** **Moving** is debounced with the motion owner and
+  **Velocity** is filtered/deadbanded so compliant-hold noise does not flicker
+  the GUI or Home Assistant status. A mode/target/Stop command from Home
+  Assistant stops a running browser stream and tells the browser to release its
+  hold; losing the WebSocket or hiding the tab also stops a stream.
 - **Storage and update:** embedded web UI (gzip, ~200 KB), settings and
   recordings in a separate `spiffs` data partition, two 1.5 MiB OTA application
   slots.

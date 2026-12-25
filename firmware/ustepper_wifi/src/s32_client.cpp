@@ -151,6 +151,13 @@ bool Client::pollSlow() {
       state.overruns = regs[16];
       state.calFault = regs[17];
     }
+  } else if (master_.readHolding(REG_TORQUE_STATUS, 4, regs)) {
+    // Keep torque-ready/fault/calibration diagnostics visible on non-torque
+    // sketches and when TORQUE boot calibration failed.
+    state.torqueStatus = regs[0];
+    state.torqueFault = regs[1];
+    state.overruns = regs[2];
+    state.calFault = regs[3];
   }
   if (state.v2) {
     if (master_.readHolding(REG_RESPONSE, 7, regs)) {
@@ -193,6 +200,37 @@ void Client::poll(uint32_t now) {
     slowPolled_ = true;
     pollSlow();
   }
+
+  // Compliant hold and its 4 Hz torque telemetry carry a small amount of
+  // position/velocity noise. Keep the reported velocity responsive during
+  // real moves, but smooth it and snap the zero band so stationary holds do
+  // not flicker between zero and a few RPM.
+  const float raw = state.velocityRaw();
+  if (!state.linkOk) {
+    filterInit_ = false;
+    velocityFilter_ = 0.0f;
+    state.filteredVelocityRpm = 0.0f;
+    return;
+  }
+  if (!filterInit_ || state.loopMode != lastFilterLoopMode_) {
+    filterInit_ = true;
+    lastFilterLoopMode_ = state.loopMode;
+    lastFilterMs_ = now;
+    velocityFilter_ = raw;
+  } else {
+    const uint32_t dt = now - lastFilterMs_;
+    if (dt >= 10) {
+      lastFilterMs_ = now;
+      // Exponential low-pass with a ~120 ms time constant, scaled by dt.
+      const float dtf = (float)dt;
+      const float alpha = dtf / (120.0f + dtf);
+      velocityFilter_ += alpha * (raw - velocityFilter_);
+    }
+  }
+  if (!isfinite(velocityFilter_)) velocityFilter_ = 0.0f;
+  const float deadband = state.inTorqueMode() ? 1.0f : 0.5f;
+  if (fabsf(velocityFilter_) < deadband) velocityFilter_ = 0.0f;
+  state.filteredVelocityRpm = velocityFilter_;
 }
 
 bool Client::setLoopMode(uint8_t mode) {
