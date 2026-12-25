@@ -358,8 +358,8 @@ static String g_lastJobId;
 // firmware whose raw motorState still chatters.
 struct MotionFilter {
   bool havePos = false;
-  float lastPos = 0.0f;
-  uint32_t lastPosMs = 0;
+  float windowRefPos = 0.0f;
+  uint32_t windowStartMs = 0;
   uint32_t lastPhysicalMs = 0;
   uint32_t lastActivityMs = 0;
   bool moving = false;
@@ -377,23 +377,24 @@ static void updateMotionFilter(uint32_t now) {
   }
   if (!g_motionFilter.havePos) {
     g_motionFilter.havePos = true;
-    g_motionFilter.lastPos = s.position();
-    g_motionFilter.lastPosMs = now;
+    g_motionFilter.windowRefPos = s.position();
+    g_motionFilter.windowStartMs = now;
     g_motionFilter.lastPhysicalMs = now;
     g_motionFilter.lastActivityMs = now;
   } else {
-    const uint32_t dt = now - g_motionFilter.lastPosMs;
-    if (dt >= 150) {
-      const float delta = fabsf(s.position() - g_motionFilter.lastPos);
-      const float speedDegPerSec = delta * 1000.0f / (float)dt;
-      // Ignore compliant dither: require a real displacement above half a
-      // degree and at least 1 RPM (6 deg/s) sustained over the sample.
-      if (delta >= 0.5f && speedDegPerSec >= 6.0f) {
+    const uint32_t dt = now - g_motionFilter.windowStartMs;
+    if (dt >= 300) {
+      const float pos = s.position();
+      const float net = fabsf(pos - g_motionFilter.windowRefPos);
+      const float speedDegPerSec = net * 1000.0f / (float)dt;
+      // Compare net displacement over 300 ms. Compliant-hold dither returns
+      // near its start point; a real move at 1 RPM travels 1.8 deg (6 deg/s).
+      if (net >= 1.0f && speedDegPerSec >= 6.0f) {
         g_motionFilter.lastPhysicalMs = now;
         g_motionFilter.lastActivityMs = now;
       }
-      g_motionFilter.lastPos = s.position();
-      g_motionFilter.lastPosMs = now;
+      g_motionFilter.windowRefPos = pos;
+      g_motionFilter.windowStartMs = now;
     }
     if (fabsf(s.velocity()) >= 5.0f) {
       g_motionFilter.lastPhysicalMs = now;
