@@ -1361,6 +1361,14 @@
     S.rs485Pending = { ...body, at: Date.now() };
     if (S.status && S.status.rs485) Object.assign(S.status.rs485, body);
     await refreshStatus();
+    const st = S.status && S.status.rs485;
+    if (st && (Boolean(st.enabled) !== Boolean(body.enabled) ||
+        Number(st.baud) !== body.baud || Number(st.unit) !== body.unit)) {
+      S.rs485Pending = null;
+      S.rs485Dirty = false;
+      renderSettings(S.status);
+      toast('The shield did not accept the RS485 settings.', 'err', 6000);
+    }
   });
 
   $('otaFile').addEventListener('change', (e) => {

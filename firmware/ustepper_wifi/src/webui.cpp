@@ -269,7 +269,8 @@ static void handleRs485Settings() {
   JsonDocument doc;
   String error;
   if (!readJson(doc, error)) { sendError(400, error); return; }
-  bool enabled = doc["enabled"] | true;
+  bool enabled = true;
+  if (doc["enabled"].is<bool>()) enabled = doc["enabled"].as<bool>();
   uint32_t baud = doc["baud"] | 9600;
   int unitInt = doc["unit"] | 1;
   if (unitInt < 1 || unitInt > 247) { sendError(400, "Modbus address must be 1 to 247"); return; }
@@ -562,7 +563,9 @@ static bool serveAsset(String path) {
     const EmbeddedAsset &a = kWebAssets[i];
     if (path == a.path) {
       if (a.gzip) server.sendHeader("Content-Encoding", "gzip");
-      server.sendHeader("Cache-Control", path == "/index.html" ? "no-cache" : "public, max-age=600");
+      // Assets are embedded in the firmware; always revalidate so an OTA is
+      // visible immediately instead of reusing a cached older app.js/styles.
+      server.sendHeader("Cache-Control", "no-cache");
       server.sendHeader("X-Content-Type-Options", "nosniff");
       server.send_P(200, a.mime, (const char *)a.data, a.len);
       return true;
